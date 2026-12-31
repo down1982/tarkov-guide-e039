@@ -1,0 +1,98 @@
+{
+  "project": "tarkov-guide-e039",
+  "uuid": "e039b329-6dad-4a2f-bf70-2613209245f2",
+  "schema": 1,
+  "gameVersion": "1.4",
+  "source": "https://json.tarkov.dev/",
+  "sources": {
+    "pve": "pve",
+    "pvp": "regular",
+    "pvps": "pvp-season"
+  },
+  "modes": {
+    "pve": {
+      "tasks": 523,
+      "upstream": 523,
+      "kappa": 11,
+      "season": 0,
+      "items": 898,
+      "hideout": 27
+    },
+    "pvp": {
+      "tasks": 506,
+      "upstream": 506,
+      "kappa": 11,
+      "season": 0,
+      "items": 897,
+      "hideout": 27
+    },
+    "pvps": {
+      "tasks": 519,
+      "upstream": 502,
+      "kappa": 11,
+      "season": 22,
+      "items": 878,
+      "hideout": 27
+    }
+  },
+  "guides": [
+    {
+      "id": "kappa-requirements",
+      "version": "1.4.0",
+      "title": "Kappa 安全箱 · 3×4 门槛",
+      "tags": [
+        "Kappa",
+        "3x4",
+        "收藏家",
+        "保险箱",
+        "FIR",
+        "Fence",
+        "卡帕"
+      ],
+      "modes": [
+        "pve",
+        "pvp",
+        "pvps"
+      ],
+      "versionHash": "f5853c254c4c2e2f"
+    },
+    {
+      "id": "pve-getting-started",
+      "version": "1.4.0",
+      "title": "PvE 开荒 · 第一趟带什么",
+      "tags": [
+        "PvE",
+        "开荒",
+        "新手",
+        "撤离",
+        "留物",
+        "藏身处",
+        "治疗"
+      ],
+      "modes": [
+        "pve"
+      ],
+      "versionHash": "99907d2ed70abca9"
+    },
+    {
+      "id": "season2-untar-control",
+      "version": "1.4.0",
+      "title": "赛季 2 · UNTAR 检查点与无线电",
+      "tags": [
+        "UNTAR",
+        "蓝盔",
+        "检查站",
+        "电台",
+        "特质",
+        "巡逻队",
+        "赛季"
+      ],
+      "modes": [
+        "pvps"
+      ],
+      "versionHash": "c6f63fde10308dd9"
+    }
+  ],
+  "version": "8dfe368021c5f255",
+  "syncedAt": "2026-12-31T16:22:52.161Z"
+}

@@ -1,0 +1,26 @@
+import { build } from 'esbuild'
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { snapshot } from '../shared/snapshot.mjs'
+const root = 'packages/mcp-web/'
+const out = root + 'dist/'
+mkdirSync(out + 'db', { recursive: true })
+cpSync('data', out + 'data', { recursive: true })
+for (const mode of ['pve', 'pvp', 'pvps'])
+  writeFileSync(out + 'db/' + mode + '.json', JSON.stringify(snapshot(mode)))
+writeFileSync(
+  out + 'llms.txt',
+  readFileSync('data/llms.txt', 'utf8').replaceAll(
+    'https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/',
+    '/data/'
+  )
+)
+await build({
+  entryPoints: [root + 'src/edgeone.mjs'],
+  bundle: true,
+  format: 'esm',
+  platform: 'neutral',
+  loader: { '.json': 'text' },
+  minify: true,
+  charset: 'utf8',
+  outfile: root + 'build/edgeone.mjs',
+})

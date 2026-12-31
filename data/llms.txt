@@ -1,0 +1,18 @@
+# Tarkov Guide e039
+
+> EFT 1.4 中文攻略，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。
+
+## 数据集
+
+- [manifest](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/manifest.json)
+- [tasks](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/tasks.json)
+- [items](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/items.json)
+- [hideout](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/hideout.json)
+- [search-index](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/search-index.json)
+- [guides](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/guides.json)
+
+## 攻略
+
+- [Kappa 安全箱 · 3×4 门槛](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/kappa-requirements.md) 1.4.0
+- [PvE 开荒 · 第一趟带什么](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/pve-getting-started.md) 1.4.0
+- [赛季 2 · UNTAR 检查点与无线电](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/season2-untar-control.md) 1.4.0

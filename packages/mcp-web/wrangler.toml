@@ -1,0 +1,13 @@
+name = "tarkov-guide-e039"
+main = "src/worker.mjs"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "1039"
+simple = { limit = 6, period = 60 }
