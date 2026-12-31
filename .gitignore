@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.wrangler/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
+miniprogram_npm/
+project.private.config.json
