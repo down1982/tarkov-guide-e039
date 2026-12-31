@@ -1,4 +1,4 @@
-# Tarkov Guide Hub
+# Tarkov Guide [e039]
 
 开源的《逃离塔科夫》**标准化实时数据源 + Remote MCP + 轻量 Web 问答 + 微信小程序（CloudBase）** 一体化攻略项目。
 
@@ -19,11 +19,11 @@
 ## 与 `TarkovOffline` 的边界
 
 - [`down1982/TarkovOffline`](https://github.com/down1982/TarkovOffline)：面向个人私有部署的离线进度追踪与本地 OCR 识图同步。
-- `down1982/tarkov-guide-hub`（本仓库）：面向公众与所有 Agent 的公开标准数据源、Remote MCP、公开攻略站与微信小程序。
+- `down1982/tarkov-guide-e039`（本仓库）：面向公众与所有 Agent 的公开标准数据源、Remote MCP、公开攻略站与微信小程序。
 
 ## 架构与路线图
 
-详见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) 与 [GitHub Issues](https://github.com/down1982/tarkov-guide-hub/issues)。
+详见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) 与 [GitHub Issues](https://github.com/down1982/tarkov-guide-e039/issues)。
 
 ## License
 

@@ -1,4 +1,4 @@
-# Tarkov Guide Hub — 总体架构设计
+# Tarkov Guide [e039] — 总体架构设计
 
 ## 1. 设计原则
 
@@ -16,7 +16,7 @@
 ## 2. 推荐目录结构
 
 ```text
-tarkov-guide-hub/
+tarkov-guide-e039/
 ├── .github/
 │   └── workflows/
 │       └── sync-data.yml           # 定时同步 tarkov.dev + 重建检索索引与 llms.txt
