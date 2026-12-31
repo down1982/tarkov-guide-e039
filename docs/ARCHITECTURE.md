@@ -1,5 +1,8 @@
 # Tarkov Guide [e039] — 总体架构设计
 
+> - **Short ID**：e039（仓库 / 目录 / 人类引用：	arkov-guide-e039）
+> - **Full UUID**：$fullUuid（manifest.json / MCP Server / 全局机器唯一标识，长短 ID 前缀一致、天然并存）
+
 ## 1. 设计原则
 
 1. **静态数据与动态推理彻底分离**：95% 的查询通过静态 JSON / CDN / 轻量检索完成，尽量减少服务器常驻与带宽压力。
