@@ -6,14 +6,17 @@ const {
   evaluateModifiers,
   randomizeModifiers,
 } = require('../../shared/query')
+const { normalizeProgress, applyProgress } = require('../../shared/progress')
 const $ = (id) => document.getElementById(id)
 
 let mode = 'pve',
   tab = 'tasks',
+  rawDb,
   db,
   rows,
   current,
-  chatSession
+  chatSession,
+  userProgress = null
 const selectedModifiers = new Set()
 
 const labels = {
@@ -266,7 +269,14 @@ function show(row) {
     addEyebrows([
       [row.short, ''],
       [adv.slots + ' 格', ''],
-      [adv.verdict, adv.priority === 'critical' ? 'is-accent' : adv.priority === 'high' ? 'is-emerald' : ''],
+      [
+        adv.verdict,
+        adv.priority === 'critical'
+          ? 'is-accent'
+          : adv.priority === 'high' || adv.priority === 'done'
+            ? 'is-emerald'
+            : '',
+      ],
       [adv.noFlea ? '禁跳蚤' : '', 'is-indigo'],
     ])
     add(panel, 'h1', row.title || row.name)
@@ -291,15 +301,27 @@ function show(row) {
     }
 
     const sec = makeSection('用途与数量', row.uses.length)
-    for (const u of row.uses) {
-      const badges = []
-      if (u.count) badges.push(['× ' + u.count, 'badge-count'])
-      if (u.fir) badges.push(['FIR', 'badge-fir'])
-      const action = u.level ? 'Lv.' + u.level : types[u.type] || u.type
-      const note = (u.choices ? '（可选之一）' : '') + (u.optional ? '（可选）' : '')
-      addLine(sec, u.name + ' · ' + action + note, badges)
+    if (!row.uses.length && row.allNeedsDone) {
+      add(
+        sec,
+        'p',
+        `按当前导入的进度，该物品的 ${row.completedUses || 0} 项任务/藏身处需求均已完成，余量可直接变现。`,
+        'detail-note'
+      )
+    } else {
+      for (const u of row.uses) {
+        const badges = []
+        if (u.count) badges.push(['× ' + u.count, 'badge-count'])
+        if (u.fir) badges.push(['FIR', 'badge-fir'])
+        const action = u.level ? 'Lv.' + u.level : types[u.type] || u.type
+        const note = (u.choices ? '（可选之一）' : '') + (u.optional ? '（可选）' : '')
+        addLine(sec, u.name + ' · ' + action + note, badges)
+      }
+      if (row.completedUses) {
+        add(sec, 'p', `已自动隐藏 ${row.completedUses} 项已完成任务/藏身处用途。`, 'detail-note')
+      }
+      add(sec, 'p', '同一任务的寻找与上交可能共用一批物品。', 'detail-note')
     }
-    add(sec, 'p', '同一任务的寻找与上交可能共用一批物品。', 'detail-note')
   } else if (tab === 'hideout') {
     addEyebrows([
       [row.slug, ''],
@@ -385,7 +407,8 @@ function more(start) {
       const adv = keepAdvice(row)
       const perSlot = adv.fleaPerSlot || adv.traderPerSlot
       add(meta, 'span', (row.short || '') + (perSlot ? ' · ' + fmtShortRub(perSlot) + '/格' : ''))
-      if (adv.priority === 'critical') add(meta, 'span', '必留', 'badge badge-count')
+      if (adv.priority === 'done') add(meta, 'span', '已清可卖', 'badge badge-fir')
+      else if (adv.priority === 'critical') add(meta, 'span', '必留', 'badge badge-count')
       else if (row.fir) add(meta, 'span', 'FIR', 'badge badge-fir')
     } else if (tab === 'hideout') {
       add(meta, 'span', (row.levels?.length || 0) + ' 个等级')
@@ -521,6 +544,27 @@ function renderModifiers() {
   }
 }
 
+function syncActiveDb() {
+  if (!rawDb) {
+    db = null
+    return
+  }
+  const activeProg = userProgress && (!userProgress.mode || userProgress.mode === mode) ? userProgress : null
+  db = activeProg ? applyProgress(rawDb, activeProg) : rawDb
+  const btn = $('progressBtn')
+  const clearBtn = $('ttClearBtn')
+  if (db.progress) {
+    const p = db.progress
+    btn.textContent = '进度已过滤 · 隐藏 ' + p.completedTasksCount + ' 任务'
+    btn.classList.add('is-active-progress')
+    clearBtn.hidden = false
+  } else {
+    btn.textContent = '进度过滤'
+    btn.classList.remove('is-active-progress')
+    clearBtn.hidden = !userProgress
+  }
+}
+
 function render() {
   $('chat').hidden = tab !== 'chat'
   $('modifiers').hidden = tab !== 'modifiers'
@@ -531,6 +575,12 @@ function render() {
   $('seasonLabel').hidden = tab !== 'tasks' || mode !== 'pvps'
   $('routeBtn').hidden = tab !== 'tasks' || !$('map').value
   $('firLabel').hidden = $('usage').hidden = tab !== 'items'
+  const showProgressCtrl = ['tasks', 'items', 'hideout'].includes(tab)
+  $('progressBtn').hidden = !showProgressCtrl
+  if (!showProgressCtrl) {
+    $('progressPanel').hidden = true
+    $('progressBtn').setAttribute('aria-expanded', 'false')
+  }
 
   if (tab === 'modifiers') {
     renderModifiers()
@@ -568,6 +618,7 @@ function select(group, button) {
 
 async function load(target) {
   mode = target
+  rawDb = null
   db = null
   chatSession?.abort()
   $('answer').textContent = $('sources').textContent = $('q').value = ''
@@ -581,7 +632,8 @@ async function load(target) {
     const res = await fetch('/db/' + mode + '.json')
     const value = await res.json()
     if (mode !== target) return
-    db = { ...value, guides: value.guides.filter((g) => g.modes.includes(mode)) }
+    rawDb = { ...value, guides: value.guides.filter((g) => g.modes.includes(mode)) }
+    syncActiveDb()
     populateFilters()
     $('version').textContent = 'EFT ' + db.manifest.gameVersion + ' · ' + db.manifest.syncedAt.slice(0, 10)
     render()
@@ -616,6 +668,82 @@ $('modRandom').onclick = () => {
   selectedModifiers.clear()
   for (const id of randomizeModifiers(db)) selectedModifiers.add(id)
   renderModifiers()
+}
+
+$('progressBtn').onclick = () => {
+  const open = $('progressPanel').hidden
+  $('progressPanel').hidden = !open
+  $('progressBtn').setAttribute('aria-expanded', String(open))
+}
+$('progressClose').onclick = () => {
+  $('progressPanel').hidden = true
+  $('progressBtn').setAttribute('aria-expanded', 'false')
+}
+$('ttClearBtn').onclick = () => {
+  userProgress = null
+  $('ttMsg').textContent = '已清除内存中的进度过滤。'
+  syncActiveDb()
+  populateFilters()
+  render()
+}
+$('ttFetchBtn').onclick = async () => {
+  const token = $('ttToken').value.trim()
+  $('ttToken').value = ''
+  if (!token) {
+    $('ttMsg').textContent = '请先粘贴 PVE_ / PVP_ / SZN_ 只读 Token。'
+    return
+  }
+  $('ttFetchBtn').disabled = true
+  $('ttMsg').textContent = '正在读取只读进度…'
+  try {
+    const res = await fetch('/api/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, token }),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      $('ttMsg').textContent = body.error || '读取失败'
+      return
+    }
+    userProgress = body
+    syncActiveDb()
+    populateFilters()
+    render()
+    const p = db?.progress
+    $('ttMsg').textContent = p
+      ? `已生效（仅内存）：${p.playerLevel ? 'Lv.' + p.playerLevel + ' · ' : ''}过滤 ${p.completedTasksCount} 个已完成任务、${p.completedHideoutCount} 个已建藏身处等级、清空 ${p.clearedItemsCount} 件留物需求。`
+      : '已加载进度。'
+  } catch {
+    $('ttMsg').textContent = '请求失败，请稍后重试或改用本地 JSON 导入。'
+  } finally {
+    $('ttFetchBtn').disabled = false
+  }
+}
+$('ttParseBtn').onclick = () => {
+  const raw = $('ttJson').value.trim()
+  $('ttJson').value = ''
+  if (!raw) {
+    $('ttMsg').textContent = '请先粘贴 TarkovTracker 进度 JSON。'
+    return
+  }
+  try {
+    const parsed = normalizeProgress(JSON.parse(raw), mode)
+    if (!parsed) {
+      $('ttMsg').textContent = '未识别到 tasksProgress / hideoutModulesProgress 字段。'
+      return
+    }
+    userProgress = parsed
+    syncActiveDb()
+    populateFilters()
+    render()
+    const p = db?.progress
+    $('ttMsg').textContent = p
+      ? `本地解析已生效（未联网）：过滤 ${p.completedTasksCount} 个已完成任务、${p.completedHideoutCount} 个已建藏身处等级、清空 ${p.clearedItemsCount} 件留物需求。`
+      : '已加载进度。'
+  } catch {
+    $('ttMsg').textContent = 'JSON 格式无效，请检查后重试。'
+  }
 }
 
 for (const chip of document.querySelectorAll('[data-sample]')) {

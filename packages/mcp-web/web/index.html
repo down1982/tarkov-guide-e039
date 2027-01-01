@@ -125,7 +125,45 @@
               <span>仅 FIR</span>
             </label>
             <button type="button" hidden id="routeBtn" class="action-pill">本图路线汇总</button>
+            <button type="button" id="progressBtn" class="link" aria-expanded="false">进度过滤</button>
           </div>
+        </div>
+
+        <div hidden id="progressPanel" class="progress-panel">
+          <div class="progress-head">
+            <div>
+              <strong>TarkovTracker.org 只读进度过滤（仅内存态）</strong>
+              <span class="progress-note">
+                仅在当前页面内存生效，刷新即清空；不写入浏览器本地存储，服务端绝不保存 Token 或进度。
+              </span>
+            </div>
+            <button type="button" id="progressClose" class="copy-btn">收起</button>
+          </div>
+          <div class="progress-row">
+            <input
+              type="password"
+              autocomplete="off"
+              id="ttToken"
+              aria-label="TarkovTracker 只读 Token"
+              placeholder="输入当前模式的只读 Token（PVE_ / PVP_ / SZN_）…"
+              maxlength="140"
+            />
+            <button type="button" id="ttFetchBtn" class="action-pill">导入只读进度</button>
+            <button type="button" hidden id="ttClearBtn" class="link">清除进度</button>
+          </div>
+          <details class="key-details">
+            <summary>或粘贴 TarkovTracker 进度 JSON（纯本地解析，不联网）</summary>
+            <div class="progress-json-box">
+              <textarea
+                id="ttJson"
+                rows="3"
+                maxlength="200000"
+                placeholder='{"tasksProgress":[{"id":"...","complete":true}],"hideoutModulesProgress":[]}'
+              ></textarea>
+              <button type="button" id="ttParseBtn" class="link">本地解析并应用</button>
+            </div>
+          </details>
+          <div id="ttMsg" class="progress-msg" aria-live="polite"></div>
         </div>
 
         <div class="columns">

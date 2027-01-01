@@ -1,5 +1,6 @@
 import { rpc } from './mcp/index.mjs'
 import { chat } from './chat/index.mjs'
+import { fetchTrackerProgress, progressEndpoint } from './tracker/index.mjs'
 
 async function readJson(request) {
   const reader = request.body?.getReader()
@@ -18,12 +19,13 @@ async function readJson(request) {
   }
   return JSON.parse(body + decoder.decode())
 }
-export function createHandler() {
+export function createHandler(requestFetch = fetch) {
   const cache = new Map()
   return async function handle(request, env, clientIP) {
     const url = new URL(request.url)
     const mcp = url.pathname === '/mcp'
-    if (!mcp && url.pathname !== '/api/chat') return env.ASSETS.fetch(request)
+    const progress = url.pathname === '/api/progress'
+    if (!mcp && !progress && url.pathname !== '/api/chat') return env.ASSETS.fetch(request)
     const origin = request.headers.get('Origin')
     if (origin && origin !== url.origin) return new Response(null, { status: 403 })
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
@@ -48,14 +50,17 @@ export function createHandler() {
       cache.set(mode, db)
       return db
     }
+    const ip = typeof clientIP === 'string' ? clientIP : request.headers.get('CF-Connecting-IP')
     try {
-      if (mcp) return await rpc(body, request.headers.get('MCP-Protocol-Version'), load)
-      return await chat(
-        body,
-        typeof clientIP === 'string' ? clientIP : request.headers.get('CF-Connecting-IP'),
-        env,
-        load
-      )
+      if (mcp) {
+        const trackerToken = request.headers.get('X-TarkovTracker-Token')
+        return await rpc(body, request.headers.get('MCP-Protocol-Version'), load, {
+          trackerToken,
+          fetchProgress: (token, mode) => fetchTrackerProgress(token, mode, requestFetch),
+        })
+      }
+      if (progress) return await progressEndpoint(body, ip, env, requestFetch)
+      return await chat(body, ip, env, load, requestFetch)
     } catch {
       return Response.json({ error: '服务暂不可用' }, { status: 503 })
     }

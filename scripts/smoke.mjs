@@ -96,6 +96,26 @@ try {
     await page.check('#fir')
     assert.match(await page.innerText('#count'), /^44 /)
     assert.match(await page.innerText('#detail'), /留卖建议/)
+    await page.route('**/api/progress', async (route) => {
+      await route.fulfill({
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({
+          mode: 'pve',
+          playerLevel: 44,
+          completedTaskIds: ['5c51aac186f77432ea65c552'],
+          activeTaskIds: [],
+          completedHideoutKeys: [],
+        }),
+      })
+    })
+    await page.click('#progressBtn')
+    await page.fill('#ttToken', 'PVE_smoketesttoken123')
+    await page.click('#ttFetchBtn')
+    await page.getByText('0 条记录', { exact: true }).waitFor()
+    assert.equal(await page.inputValue('#ttToken'), '')
+    await page.click('#ttClearBtn')
+    await page.getByText('44 条记录', { exact: true }).waitFor()
+    await page.click('#progressClose')
     await page.click('[data-tab=hideout]')
     await page.fill('#q', '工作台')
     assert.match(await page.innerText('#detail'), /Lv.2/)

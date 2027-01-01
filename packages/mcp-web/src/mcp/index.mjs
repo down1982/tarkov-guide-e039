@@ -1,4 +1,14 @@
 import shared from '../../../shared/query.js'
+import progressMod from '../../../shared/progress.js'
+
+const { applyProgress } = progressMod
+const progressAwareTools = new Set([
+  'search_tasks',
+  'get_task_detail',
+  'search_items',
+  'get_hideout_requirements',
+  'plan_map_route',
+])
 const string = { type: 'string', maxLength: 120 }
 const boolean = { type: 'boolean' }
 const mode = { type: 'string', enum: shared.modes, description: '默认 pve。省略攻略模式可查全部。' }
@@ -91,10 +101,10 @@ function valid(schema, args) {
   })
 }
 const versions = ['2025-11-25', '2025-06-18', '2025-03-26']
-export async function rpc(body, version, load) {
+export async function rpc(body, version, load, options = {}) {
   const { id, method, params } = body || {}
-  const reply = (payload, status = 200) =>
-    Response.json({ jsonrpc: '2.0', id: id ?? null, ...payload }, { status })
+  const reply = (payload, status = 200, extraHeaders = {}) =>
+    Response.json({ jsonrpc: '2.0', id: id ?? null, ...payload }, { status, headers: extraHeaders })
   const error = (code, message, status) => reply({ error: { code, message } }, status)
   if (version && !versions.includes(version)) return error(-32600, 'Unsupported protocol version', 400)
   if (body?.jsonrpc !== '2.0' || typeof method !== 'string') return error(-32600, 'Invalid Request', 400)
@@ -105,8 +115,9 @@ export async function rpc(body, version, load) {
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.2.0', title: 'Tarkov Guide e039' },
-        instructions: '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式。',
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.3.0', title: 'Tarkov Guide e039' },
+        instructions:
+          '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式；可选传 X-TarkovTracker-Token 请求头按个人进度临时过滤已完成任务与藏身处（零落库）。',
       },
     })
   if (method === 'ping') return reply({ result: {} })
@@ -115,17 +126,50 @@ export async function rpc(body, version, load) {
   const spec = tools.find((t) => t.name === params?.name)
   const args = params?.arguments === undefined ? {} : params.arguments
   if (!spec || !valid(spec.inputSchema, args)) return error(-32602, 'Invalid tool or arguments')
-  const db = await load(args.mode || 'pve')
+  const requestedMode = args.mode || 'pve'
+  let db = await load(requestedMode)
+  let progressMeta = null
+  const noStore = options.trackerToken ? { 'Cache-Control': 'no-store' } : {}
+  if (options.trackerToken && options.fetchProgress && progressAwareTools.has(spec.name)) {
+    const fetched = await options.fetchProgress(options.trackerToken, requestedMode)
+    if (!fetched.ok) {
+      const payload = { error: fetched.error }
+      return reply(
+        {
+          result: {
+            structuredContent: payload,
+            content: [{ type: 'text', text: JSON.stringify(payload) }],
+            isError: true,
+          },
+        },
+        200,
+        noStore
+      )
+    }
+    db = applyProgress(db, fetched.progress)
+    progressMeta = {
+      playerLevel: db.progress.playerLevel,
+      completedTasksCount: db.progress.completedTasksCount,
+      completedHideoutCount: db.progress.completedHideoutCount,
+      clearedItemsCount: db.progress.clearedItemsCount,
+    }
+  }
   const selected =
     spec.name === 'search_guides' && args.mode
       ? { ...db, guides: db.guides.filter((g) => g.modes.includes(args.mode)) }
       : db
-  const result = shared.query(selected, spec.name, args)
-  return reply({
-    result: {
-      structuredContent: result,
-      content: [{ type: 'text', text: JSON.stringify(result) }],
-      isError: !!result.error,
+  const rawResult = shared.query(selected, spec.name, args)
+  const result =
+    progressMeta && !rawResult.error ? { ...rawResult, progressApplied: progressMeta } : rawResult
+  return reply(
+    {
+      result: {
+        structuredContent: result,
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+        isError: !!result.error,
+      },
     },
-  })
+    200,
+    noStore
+  )
 }

@@ -64,7 +64,10 @@ function keepAdvice(item) {
   const hasHideout = uses.some((u) => u.usage === "hideout");
   let verdict = "\u6309\u9700\u7559";
   let priority = "medium";
-  if (hasCollector) {
+  if (!uses.length && item.allNeedsDone) {
+    verdict = "\u9700\u6C42\u5DF2\u6E05 \xB7 \u53EF\u76F4\u63A5\u53D8\u73B0";
+    priority = "done";
+  } else if (hasCollector) {
     verdict = "\u5FC5\u7559 \xB7 \u6536\u85CF\u5BB6 FIR";
     priority = "critical";
   } else if (hasTaskFir) {
@@ -118,10 +121,13 @@ function search(db, kind, args = {}) {
       if (mapFilter && !matchesMap(row.maps, mapFilter)) continue;
       if (typeof args.max_level === "number" && row.level !== null && row.level > args.max_level) continue;
     }
-    if (kind === "items" && !row.uses.some(
-      (u) => (!args.fir_only || u.fir) && (!args.usage || args.usage === u.usage || args.usage === "task" && u.usage === "collector")
-    ))
-      continue;
+    if (kind === "items") {
+      const hasFilter = Boolean(args.fir_only || args.usage);
+      const hasMatch = row.uses.some(
+        (u) => (!args.fir_only || u.fir) && (!args.usage || args.usage === u.usage || args.usage === "task" && u.usage === "collector")
+      );
+      if (!hasMatch && (hasFilter || !row.allNeedsDone || !terms.length)) continue;
+    }
     const title = normalize(row.name || row.title);
     const haystack = normalize(
       kind === "guides" ? [row.title, ...row.tags, ...row.sections.map((s) => s.heading + s.text)].join(" ") : db.index[row.id] + " " + row.id
@@ -161,7 +167,8 @@ function detail(db, key) {
       candidates: options.slice(0, 10).map(summary)
     };
   const task = options[0];
-  const byId = new Map(db.tasks.map((t) => [t.id, t]));
+  const allTasks = db._allTasks || db.tasks;
+  const byId = new Map(allTasks.map((t) => [t.id, t]));
   const seen = /* @__PURE__ */ new Set([task.id]);
   const chain = [];
   function visit(t) {
@@ -184,7 +191,7 @@ function detail(db, key) {
 }
 function planRoute(db, args = {}) {
   var _a;
-  const byId = new Map(db.tasks.map((t) => [t.id, t]));
+  const byId = new Map((db._allTasks || db.tasks).map((t) => [t.id, t]));
   const itemById = new Map(db.items.map((i) => [i.id, i.name]));
   const mapFilter = resolveMapFilter(args.map);
   const limit = Math.min(30, Math.max(1, args.limit || 15));

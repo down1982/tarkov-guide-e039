@@ -4,7 +4,7 @@
 
 基于对中文攻略站、海外核心工具、AI/MCP 开源代理生态与微信/移动端共 34 个样本的竞品调研，生态呈现「**数据底座成熟、中文查表内卷、AI/MCP 与微信端双真空**」格局。本项目将调研结论严格按「已落地基线 / 下一阶段规划 / 坚决不做红线」拆解。
 
-## 一、已落地能力（v1.0 → v1.2）
+## 一、已落地能力（v1.0 → v1.3）
 
 1. **三模式标准数据与瘦身管线（`packages/data-pipeline` + `data/`）**
    - GitHub Actions 每日同步 `tarkov.dev` 三模式（`pve` / `pvp` / `pvps`）的任务、物品、藏身处、商人、地图与中文词典，失败保留上一版快照。
@@ -20,12 +20,13 @@
    - 全页统一深灰石板暗色设计，内置三模式离线包（经跨模式价格分离去重控制在 ~1.24 MiB，远低于 2 MiB 上限），包含纯工具免 AI 的 S2 词条互斥校验 Tab。
    - 默认 `ENABLE_AI_QA = false` 纯工具查表过审，满足主体与类目条件后可一键启用 CloudBase 成长计划三期 AI 资源包（严格遵循微信 2026-12-24 来源治理与 `< 6000` 字节 Prompt 硬上限）。
 5. **防幻觉自动化评测集（`tests/eval.test.mjs`）**
-   - 36 项 1.4.0 核心断言（黑话消歧、三模式零串库、留卖判定、路线与钥匙聚合、S2 56 词条与 47 对互斥校验、末路/UNTAR RAG 召回、越狱与提示注入拒答），随 CI 每次提交自动回归。
+   - 40 项 1.4.0 核心断言（黑话消歧、三模式零串库、留卖判定、路线与钥匙聚合、S2 56 词条与 47 对互斥校验、`TarkovTracker.org` 只读进度过滤、末路/UNTAR RAG 召回、越狱与提示注入拒答），随 CI 每次提交自动回归。
+6. **`TarkovTracker.org` 只读进度联动（`packages/shared/progress.js` + `packages/mcp-web/src/tracker/`）**
+   - 严格对接官方网关 `https://api.tarkovtracker.org/progress` 与模式前缀令牌（`PVE_`/`PVP_`/`SZN_`），Web 端支持仅内存态令牌导入或离线 JSON 解析（零 `localStorage`/`sessionStorage`，服务端绝不落库），MCP 支持 `X-TarkovTracker-Token` 单次请求级动态过滤并强制 `Cache-Control: no-store`。
 
-## 二、后续迭代规划（P1 / 线上发布）
+## 二、后续迭代规划（线上发布）
 
-1. **`TarkovTracker.org` 只读进度联动（可选，Issue #3）**：仅在用户单次请求/客户端内存传入只读 Token（严格遵守零持久化与服务端不落库原则），过滤已完成任务与藏身处。
-2. **生产域名部署与微信小程序提审上架（Issue #4）**：
+1. **生产域名部署与微信小程序提审上架（Issue #4）**：
    - Cloudflare Workers / 腾讯云 EdgeOne 绑定正式域名，实测 HTTPS、平台限流与 SSE。
    - 使用真实 AppID + 微信开发者工具体验版复验 CloudBase 成长计划三期资源包与纯工具版提审流程。
 

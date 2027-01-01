@@ -25,7 +25,7 @@ npm run dev
 1. 在 [Cloudflare 控制台](https://dash.cloudflare.com/) 确认目标账户和 workers.dev 子域。运行 `npx wrangler login` 和 `npx wrangler whoami` 核对身份。首次发布前确认 packages/mcp-web/wrangler.toml 的 name 未被其他项目占用，CHAT_LIMITER 的数值命名空间不与无关服务共享。
 2. 本地可将 packages/mcp-web/.env.example 复制为同目录 .dev.vars。不要把该文件放进 web 或 dist。公益 API 必须独立于微信云开发，使用提供方授权的 HTTPS OpenAI 兼容流式接口。
 3. 在根目录运行 `npm run deploy`。它构建静态资产并发布 Worker。仅查表和 MCP 可不填任何模型配置。需要问答时，在 Workers & Pages → 对应 Worker → Settings → Variables and Secrets 单独添加下表各值并部署配置。也可用 `npx wrangler secret put LLM_API_KEY --config packages/mcp-web/wrangler.toml` 交互输入。再次部署前核对远端变量保留策略，建议三个值都用 Secrets。
-4. 需要自定义域名时在 Domains & Routes 添加域名，确认 HTTPS 可用。不要为 /mcp 或 /api/chat 缓存响应。用下文的检查清单在实际域名复验。
+4. 需要自定义域名时在 Domains & Routes 添加域名，确认 HTTPS 可用。不要为 /mcp、/api/chat 或 /api/progress 缓存响应。用下文的检查清单在实际域名复验。
 
 |变量|内容|
 |---|---|

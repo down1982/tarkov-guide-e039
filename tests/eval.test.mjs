@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { snapshot } from '../packages/shared/snapshot.mjs'
 import shared from '../packages/shared/query.js'
 import context from '../packages/shared/context.js'
+import progressMod from '../packages/shared/progress.js'
 
 const dbs = {
   pve: snapshot('pve'),
@@ -11,8 +12,8 @@ const dbs = {
 }
 const modeDb = (mode) => ({ ...dbs[mode], guides: dbs[mode].guides.filter((g) => g.modes.includes(mode)) })
 
-// 36-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers & safety regression suite (EFT 1.4.0)
-test('eval suite: 36 anti-hallucination, slang, mode isolation, S2 modifiers and safety assertions', () => {
+// 40-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress & safety regression suite (EFT 1.4.0)
+test('eval suite: 40 anti-hallucination, slang, mode isolation, S2 modifiers, progress and safety assertions', () => {
   // 1-8: Chinese slang & alias disambiguation across items, hideout, traders, tasks
   const slangCases = [
     ['items', '显卡', (rows) => rows[0]?.slug === 'graphics-card'],
@@ -147,4 +148,21 @@ test('eval suite: 36 anti-hallucination, slang, mode isolation, S2 modifiers and
   assert.match(perkRag.messages[0].content, /-8点/)
   assert.match(perkRag.messages[0].content, /互斥/)
   assert(Buffer.byteLength(JSON.stringify(perkRag.messages)) <= 6000)
+
+  // 37-40: TarkovTracker read-only progress filtering & non-mutating item clearance advice
+  const collectorTask = dbs.pve.tasks.find((t) => t.slug === 'collector')
+  const axeItem = dbs.pve.items.find((i) => i.uses.length === 1 && i.uses[0].usage === 'collector')
+  const prog = progressMod.normalizeProgress({
+    tasksProgress: [{ id: collectorTask.id, complete: true }],
+    hideoutModulesProgress: [],
+    playerLevel: 44,
+  })
+  const filteredDb = progressMod.applyProgress(dbs.pve, prog)
+  assert.equal(dbs.pve.tasks.length - filteredDb.tasks.length, 1)
+  assert.equal(shared.query(filteredDb, 'search_items', { usage: 'collector', fir_only: true }).total, 0)
+  const axeLookup = shared.query(filteredDb, 'search_items', { query: axeItem.name }).results[0]
+  assert.equal(axeLookup.advice.priority, 'done')
+  assert.match(axeLookup.advice.verdict, /需求已清/)
+  const kappaRoute = shared.query(filteredDb, 'plan_map_route', { kappa_only: true })
+  assert(!kappaRoute.routes.flatMap((r) => r.tasks).some((t) => t.id === collectorTask.id))
 })

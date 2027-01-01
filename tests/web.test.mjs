@@ -178,3 +178,99 @@ test('chat fails closed without trusted IP or limiter, and hides upstream failur
   assert.equal(response.status, 502)
   assert.doesNotMatch(await response.text(), /private diagnostic/)
 })
+
+test('TarkovTracker read-only progress filters MCP & API per-request without polluting shared cache', async () => {
+  const collector = db.tasks.find((t) => t.slug === 'collector')
+  const workbench = db.hideout.find((s) => s.slug === 'workbench')
+  const mockUpstream = {
+    success: true,
+    data: {
+      tasksProgress: [{ id: collector.id, complete: true }],
+      taskObjectivesProgress: [],
+      hideoutModulesProgress: [
+        { id: workbench.id + '-1', complete: true },
+        { id: workbench.id + '-2', complete: true },
+      ],
+      hideoutPartsProgress: [],
+      tradersProgress: [],
+      displayName: 'PrivatePlayer',
+      userId: 'secret-user-id',
+      playerLevel: 45,
+      gameEdition: 1,
+      pmcFaction: 'USEC',
+    },
+    meta: { self: 'secret-user-id' },
+  }
+  const seenUrls = []
+  const trackedHandler = createHandler(async (url, init) => {
+    seenUrls.push(url.href)
+    assert.equal(url.href, 'https://api.tarkovtracker.org/progress')
+    assert.match(init.headers['User-Agent'], /^tarkov-guide-e039\//)
+    assert.match(init.headers.Authorization, /^Bearer PVE_/)
+    return Response.json(mockUpstream)
+  })
+  const callTracked = (path, payload, headers = {}) =>
+    trackedHandler(
+      new Request('https://guide.example' + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '127.0.0.1', ...headers },
+        body: JSON.stringify(payload),
+      }),
+      env
+    )
+
+  // Reject legacy tt_ tokens & cross-mode tokens before touching upstream
+  assert.equal((await callTracked('/api/progress', { mode: 'pve', token: 'tt_legacy12345678' })).status, 400)
+  assert.equal(
+    (await callTracked('/api/progress', { mode: 'pve', token: 'PVP_validtoken12345' })).status,
+    422
+  )
+  assert.equal(seenUrls.length, 0)
+
+  // Valid token returns minimized progress without private identity fields
+  const progRes = await callTracked('/api/progress', { mode: 'pve', token: 'PVE_validtoken12345' })
+  assert.equal(progRes.status, 200)
+  assert.equal(progRes.headers.get('Cache-Control'), 'no-store')
+  const progBody = await progRes.json()
+  assert.equal(progBody.playerLevel, 45)
+  assert.deepEqual(progBody.completedTaskIds, [collector.id])
+  assert(!('userId' in progBody) && !('displayName' in progBody))
+
+  // MCP with X-TarkovTracker-Token filters collector items & hideout levels for this call only
+  const mcpFiltered = await callTracked(
+    '/mcp',
+    {
+      jsonrpc: '2.0',
+      id: 10,
+      method: 'tools/call',
+      params: { name: 'search_items', arguments: { mode: 'pve', usage: 'collector', fir_only: true } },
+    },
+    { 'X-TarkovTracker-Token': 'PVE_validtoken12345' }
+  )
+  assert.equal(mcpFiltered.headers.get('Cache-Control'), 'no-store')
+  const filteredContent = (await mcpFiltered.json()).result.structuredContent
+  assert.equal(filteredContent.total, 0)
+  assert.equal(filteredContent.progressApplied.completedTasksCount, 1)
+
+  const mcpHideout = await callTracked(
+    '/mcp',
+    {
+      jsonrpc: '2.0',
+      id: 11,
+      method: 'tools/call',
+      params: { name: 'get_hideout_requirements', arguments: { mode: 'pve', station: '工作台' } },
+    },
+    { 'X-TarkovTracker-Token': 'PVE_validtoken12345' }
+  )
+  const wbLevels = (await mcpHideout.json()).result.structuredContent.results[0].levels.map((l) => l.level)
+  assert(!wbLevels.includes(1) && !wbLevels.includes(2) && wbLevels.includes(3))
+
+  // Subsequent anonymous MCP request still sees full unmodified 44 collector items
+  const mcpPlain = await callTracked('/mcp', {
+    jsonrpc: '2.0',
+    id: 12,
+    method: 'tools/call',
+    params: { name: 'search_items', arguments: { mode: 'pve', usage: 'collector', fir_only: true } },
+  })
+  assert.equal((await mcpPlain.json()).result.structuredContent.total, 44)
+})
