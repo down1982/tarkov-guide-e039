@@ -6,6 +6,27 @@
 
 > 核心思路：把「高流量静态结构化数据」和「低流量动态 AI 推理」彻底解耦——同一份公开版本化数据源同时服务 **本地 AI Agent（MCP / `llms.txt`）**、**Web 免费在线攻略** 和 **微信小程序**。
 
+## 本地启动
+
+使用 Node.js 24，在仓库根目录运行：
+
+```sh
+npm ci
+npm run dev
+```
+
+打开终端给出的地址（通常为 http://127.0.0.1:8787/ ）。浏览器直接查表，Agent 将该地址加上 `/mcp` 即可接入。随仓库提供三模式快照。模型凭据未配置时仅问答不可用。微信开发者工具直接导入 [apps/miniprogram](apps/miniprogram)，离线版默认关闭云服务与问答。
+
+|命令|用途|
+|---|---|
+|`npm run sync`|从 tarkov.dev 同步三模式，生成索引、攻略及小程序离线包|
+|`npm run mini`|从现有快照重新打包小程序和云函数|
+|`npm run check && npm test`|校验格式、语法、快照、接口和微信模板|
+|`npm run smoke`|本地 Worker、MCP SDK、浏览器和 EdgeOne 适配验收|
+|`npm run deploy -- --dry-run`|检查 Workers 发布包与绑定，不上线|
+
+参阅 [数据约定](docs/DATA.md)、[部署与验收手册](docs/DEPLOYMENT.md)、[本地验收记录](docs/VERIFICATION.md) 和 [Agent 索引](data/llms.txt)。三端复用 packages/shared 的检索逻辑，生成文件由构建脚本维护。
+
 ## 三大核心模块
 
 1. **标准数据源层 (`packages/data-pipeline` + `data/`)**

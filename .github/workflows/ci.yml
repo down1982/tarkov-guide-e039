@@ -12,6 +12,9 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run check
+      - run: npm run mini
+      - run: git diff --exit-code -- apps/miniprogram
       - run: npm test
+      - run: npx playwright install --with-deps chromium
       - run: npm run smoke
       - run: npm run deploy -- --dry-run

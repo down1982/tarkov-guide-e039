@@ -1,0 +1,9 @@
+<view class="page">
+  <view class="eyebrow">{{meta}}</view><view class="heading">{{title}}</view>
+  <view wx:for="{{sections}}" wx:key="index" class="card">
+    <view class="title">{{item.heading}}</view><text selectable="true">{{item.text}}</text>
+  </view>
+  <view wx:for="{{links}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="go">
+    <text class="accent">{{item.heading}}　</text>{{item.name}} ›
+  </view>
+</view>

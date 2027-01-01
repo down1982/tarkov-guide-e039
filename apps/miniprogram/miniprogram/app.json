@@ -1,0 +1,10 @@
+{
+  "pages": ["pages/home/index", "pages/detail/index", "pages/qa/index"],
+  "window": {
+    "navigationBarTitleText": "塔科夫行动手册",
+    "navigationBarBackgroundColor": "#202b28",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f1f2ec"
+  },
+  "sitemapLocation": "sitemap.json"
+}

@@ -7,6 +7,7 @@ mkdirSync(out + 'db', { recursive: true })
 cpSync('data', out + 'data', { recursive: true })
 for (const mode of ['pve', 'pvp', 'pvps'])
   writeFileSync(out + 'db/' + mode + '.json', JSON.stringify(snapshot(mode)))
+for (const file of ['index.html', 'style.css', '_headers']) cpSync(root + 'web/' + file, out + file)
 writeFileSync(
   out + 'llms.txt',
   readFileSync('data/llms.txt', 'utf8').replaceAll(
@@ -14,6 +15,7 @@ writeFileSync(
     '/data/'
   )
 )
+await build({ entryPoints: [root + 'web/app.js'], bundle: true, minify: true, outfile: out + 'app.js' })
 await build({
   entryPoints: [root + 'src/edgeone.mjs'],
   bundle: true,

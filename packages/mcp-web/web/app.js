@@ -1,0 +1,413 @@
+const { search, detail } = require('../../shared/query')
+const $ = (id) => document.getElementById(id)
+
+let mode = 'pve',
+  tab = 'tasks',
+  db,
+  rows,
+  current,
+  chatSession
+
+const labels = {
+  tasks: '任务名称、商人或目标',
+  items: '物品或简称',
+  hideout: '设施名称',
+  guides: '标题或关键词',
+}
+
+const types = {
+  findItem: '寻找',
+  giveItem: '上交',
+  plantItem: '放置',
+  buildWeapon: '改装',
+  mark: '标记',
+  useItem: '使用',
+}
+
+const statusLabels = { complete: '完成', active: '进行中', failed: '失败' }
+
+const OBJ_SVG = {
+  kill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+  give: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  find: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  visit:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>',
+  mark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 5h11l-2 4 2 4H5"/></svg>',
+  extract:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+  build:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2 2 0 1 1-2.8-2.8l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4z"/></svg>',
+  level:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>',
+}
+
+function classifyObjective(text, rawType) {
+  if (rawType === 'shoot') return { icon: 'kill', cls: 'is-kill', title: '击杀' }
+  if (rawType === 'giveItem' || rawType === 'giveQuestItem' || rawType === 'sellItem')
+    return { icon: 'give', cls: 'is-give', title: '上交' }
+  if (rawType === 'findItem' || rawType === 'findQuestItem')
+    return { icon: 'find', cls: 'is-find', title: '寻找' }
+  if (rawType === 'visit') return { icon: 'visit', cls: 'is-find', title: '探索' }
+  if (rawType === 'mark' || rawType === 'plantItem' || rawType === 'plantQuestItem' || rawType === 'useItem')
+    return { icon: 'mark', cls: 'is-mark', title: '标记/放置' }
+  if (rawType === 'extract') return { icon: 'extract', cls: 'is-extract', title: '撤离' }
+  if (rawType === 'buildWeapon') return { icon: 'build', cls: 'is-give', title: '改枪' }
+  const s = String(text || '')
+  if (/消灭|击杀|杀敌|爆头|击中|造成.*伤害|淘汰/.test(s))
+    return { icon: 'kill', cls: 'is-kill', title: '击杀' }
+  if (/上交|交付|移交|提供|支付/.test(s)) return { icon: 'give', cls: 'is-give', title: '上交' }
+  if (/改装|组装|制造|生产/.test(s)) return { icon: 'build', cls: 'is-give', title: '改枪' }
+  if (/标记|指示器|MS2000|无线电|摄像头|放置|藏匿|安放|埋藏|留置/.test(s))
+    return { icon: 'mark', cls: 'is-mark', title: '标记/放置' }
+  if (/撤离|幸存/.test(s)) return { icon: 'extract', cls: 'is-extract', title: '撤离' }
+  if (/进入|抵达|前往|侦查|调查|探索/.test(s)) return { icon: 'visit', cls: 'is-find', title: '探索' }
+  if (/找到|获取|取得|发现|定位|查看/.test(s)) return { icon: 'find', cls: 'is-find', title: '寻找' }
+  return { icon: 'level', cls: '', title: '目标' }
+}
+
+function add(parent, tag, text, cls) {
+  const el = document.createElement(tag)
+  if (text) el.textContent = text
+  if (cls) el.className = cls
+  parent.append(el)
+  return el
+}
+
+const panel = $('detail')
+
+function makeSection(title, meta) {
+  const sec = add(panel, 'section', '', 'detail-section')
+  const h = add(sec, 'h2', title)
+  if (meta !== undefined) add(h, 'span', String(meta), 'badge')
+  return sec
+}
+
+function addLine(parent, text, badges = [], objMeta = null) {
+  const row = add(parent, 'div', '', 'line')
+  const main = add(row, 'div', '', 'line-main')
+  if (objMeta) {
+    const ico = add(main, 'span', '', 'obj-ico ' + objMeta.cls)
+    ico.title = objMeta.title
+    ico.setAttribute('aria-hidden', 'true')
+    ico.innerHTML = OBJ_SVG[objMeta.icon] || OBJ_SVG.level
+  }
+  add(main, 'span', text)
+  if (badges.length) {
+    const wrap = add(row, 'span', '', 'line-badges')
+    for (const [label, cls] of badges) add(wrap, 'span', label, 'badge ' + (cls || ''))
+  }
+  return row
+}
+
+function addEyebrows(chips) {
+  const row = add(panel, 'div', '', 'eyebrow-row')
+  for (const [label, cls] of chips) {
+    if (label) add(row, 'span', label, 'eyebrow-chip ' + (cls || ''))
+  }
+}
+
+function show(row) {
+  if (!row) return
+  current = row
+  for (const el of $('results').children) {
+    if (el.dataset.id) el.setAttribute('aria-pressed', el.dataset.id === row.id)
+  }
+  panel.replaceChildren()
+  panel.classList.toggle('guide-article', tab === 'guides')
+  panel.scrollTop = 0
+
+  if (tab === 'tasks') {
+    const t = detail(db, row.id)
+    addEyebrows([
+      [row.trader, ''],
+      [row.level ? 'Lv.' + row.level : '', ''],
+      [row.kappa ? 'Kappa 必需' : '', 'is-accent'],
+      [row.season ? '赛季专属' : '', 'is-indigo'],
+    ])
+    add(panel, 'h1', row.title || row.name)
+    if (t.source) add(panel, 'div', '赛季补充资料，具体条件请以游戏内为准。', 'detail-banner')
+
+    if (t.traders.length) {
+      const trSec = makeSection('商人要求', t.traders.length)
+      for (const r of t.traders) {
+        addLine(trSec, r.trader, [[(r.type === 'level' ? 'LL ' : '声望 ') + r.op + r.value, 'badge-count']])
+      }
+    }
+
+    const objSec = makeSection('任务目标', t.objectives.length)
+    for (const o of t.objectives) {
+      const badges = []
+      if (o.count) badges.push(['× ' + o.count, 'badge-count'])
+      if (o.fir) badges.push(['FIR', 'badge-fir'])
+      addLine(objSec, (o.optional ? '（可选）' : '') + o.text, badges, classifyObjective(o.text, o.type))
+    }
+
+    for (const [label, list] of [
+      ['前置链', t.chain],
+      ['后续任务', t.unlocks],
+    ]) {
+      const relSec = makeSection(label, list.length)
+      if (!list.length) {
+        add(relSec, 'p', '暂无记录', 'detail-note')
+        continue
+      }
+      const chips = add(relSec, 'div', '', 'chip-list')
+      for (const node of list) {
+        const edge = t.requires.find((r) => r.task === node.id)?.status || node.status
+        const suffix = edge ? ' · ' + edge.map((s) => statusLabels[s] || s).join('/') : ''
+        const button = add(chips, 'button', node.name + suffix, 'link')
+        button.type = 'button'
+        button.onclick = () => {
+          $('q').value = node.id
+          $('trader').value = ''
+          $('kappa').checked = $('season').checked = false
+          render()
+        }
+      }
+    }
+  } else if (tab === 'items') {
+    addEyebrows([
+      [row.short, ''],
+      [row.fir ? '含 FIR 需求' : '', 'is-emerald'],
+    ])
+    add(panel, 'h1', row.title || row.name)
+    const sec = makeSection('用途与数量', row.uses.length)
+    for (const u of row.uses) {
+      const badges = []
+      if (u.count) badges.push(['× ' + u.count, 'badge-count'])
+      if (u.fir) badges.push(['FIR', 'badge-fir'])
+      const action = u.level ? 'Lv.' + u.level : types[u.type] || u.type
+      const note = (u.choices ? '（可选之一）' : '') + (u.optional ? '（可选）' : '')
+      addLine(sec, u.name + ' · ' + action + note, badges)
+    }
+    add(sec, 'p', '同一任务的寻找与上交可能共用一批物品。', 'detail-note')
+  } else if (tab === 'hideout') {
+    addEyebrows([
+      [row.slug, ''],
+      [row.levels.length + ' 个等级', 'is-accent'],
+    ])
+    add(panel, 'h1', row.title || row.name)
+    for (const l of row.levels) {
+      const mins = Math.ceil(l.seconds / 60)
+      const sec = makeSection('Lv.' + l.level, mins > 0 ? mins + ' 分钟' : '瞬时')
+      if (l.stations.length) {
+        add(
+          sec,
+          'p',
+          '前置设施：' + l.stations.map((s) => s.name + ' Lv.' + s.level).join(' · '),
+          'detail-note'
+        )
+      }
+      for (const m of l.materials) {
+        const badges = [['× ' + m.count, 'badge-count']]
+        if (m.fir) badges.push(['FIR', 'badge-fir'])
+        addLine(sec, m.name, badges)
+      }
+      if (!l.materials.length) add(sec, 'p', '无需材料', 'detail-note')
+    }
+  } else {
+    addEyebrows([
+      ['机制攻略 · ' + row.version, 'is-accent'],
+      ...(row.tags || []).slice(0, 3).map((tag) => [tag, '']),
+    ])
+    add(panel, 'h1', row.title || row.name)
+    for (const section of row.sections) {
+      const sec = add(panel, 'section', '', 'detail-section')
+      add(sec, 'h2', section.heading)
+      add(sec, 'p', section.text, 'detail-note')
+    }
+  }
+}
+
+function populateTraders() {
+  const selectEl = $('trader')
+  if (!selectEl || !db) return
+  const prev = selectEl.value
+  const traders = Array.from(new Set(db.tasks.map((t) => t.trader).filter(Boolean)))
+  selectEl.replaceChildren()
+  add(selectEl, 'option', '全部商人').value = ''
+  for (const name of traders) {
+    const opt = add(selectEl, 'option', name)
+    opt.value = name
+  }
+  selectEl.value = traders.includes(prev) ? prev : ''
+}
+
+function more(start) {
+  for (const row of rows.slice(start, start + 50)) {
+    const btn = add($('results'), 'button', '')
+    btn.type = 'button'
+    btn.dataset.id = row.id
+    add(btn, 'span', row.title || row.name, 'row-title')
+
+    const meta = add(btn, 'span', '', 'row-meta')
+    if (tab === 'tasks') {
+      add(meta, 'span', row.trader + (row.level ? ' · Lv.' + row.level : ''))
+      if (row.kappa) add(meta, 'span', 'Kappa', 'badge badge-count')
+      if (row.season) add(meta, 'span', '赛季', 'badge badge-season')
+    } else if (tab === 'items') {
+      add(meta, 'span', row.short || '')
+      if (row.fir) add(meta, 'span', 'FIR', 'badge badge-fir')
+    } else if (tab === 'hideout') {
+      add(meta, 'span', (row.levels?.length || 0) + ' 个等级')
+    } else {
+      add(meta, 'span', (row.tags || []).slice(0, 3).join(' · '))
+    }
+
+    btn.setAttribute('aria-pressed', row.id === current?.id)
+    btn.onclick = () => show(row)
+  }
+
+  if (rows.length > start + 50) {
+    const next = add($('results'), 'button', '加载更多 ↓', 'load-more-btn')
+    next.type = 'button'
+    next.onclick = () => {
+      next.remove()
+      more(start + 50)
+    }
+  }
+}
+
+function render() {
+  $('chat').hidden = tab !== 'chat'
+  $('lookup').hidden = tab === 'chat'
+  $('trader').hidden = tab !== 'tasks'
+  $('kappaLabel').hidden = tab !== 'tasks'
+  $('seasonLabel').hidden = tab !== 'tasks' || mode !== 'pvps'
+  $('firLabel').hidden = $('usage').hidden = tab !== 'items'
+
+  if (tab === 'chat' || !db) return
+  $('q').placeholder = '搜索' + labels[tab] + '…'
+  rows = search(db, tab, {
+    query: $('q').value,
+    trader: tab === 'tasks' ? $('trader').value : '',
+    kappa_only: $('kappa').checked,
+    season_only: mode === 'pvps' && $('season').checked,
+    fir_only: $('fir').checked,
+    usage: $('usage').value,
+  })
+  $('count').textContent = rows.length + ' 条记录'
+  $('results').replaceChildren()
+  $('results').parentNode.scrollTop = 0
+
+  if (!rows.length) {
+    panel.replaceChildren()
+    const empty = add(panel, 'div', '', 'detail-empty')
+    add(empty, 'div', '未找到匹配项')
+    add(empty, 'small', '换个关键词或取消筛选试试')
+    return
+  }
+  more(0)
+  show(rows[0])
+}
+
+function select(group, button) {
+  for (const node of document.querySelectorAll(group)) node.setAttribute('aria-pressed', node === button)
+}
+
+async function load(target) {
+  mode = target
+  db = null
+  chatSession?.abort()
+  $('answer').textContent = $('sources').textContent = $('q').value = ''
+  $('answerBox').hidden = true
+  $('season').checked = false
+  $('results').replaceChildren()
+  panel.replaceChildren()
+  $('count').textContent = ''
+  $('version').textContent = '加载中…'
+  try {
+    const res = await fetch('/db/' + mode + '.json')
+    const value = await res.json()
+    if (mode !== target) return
+    db = { ...value, guides: value.guides.filter((g) => g.modes.includes(mode)) }
+    populateTraders()
+    $('version').textContent = 'EFT ' + db.manifest.gameVersion + ' · ' + db.manifest.syncedAt.slice(0, 10)
+    render()
+  } catch {
+    if (mode === target) $('version').textContent = '读取失败，请重试'
+  }
+}
+
+for (const b of document.querySelectorAll('[data-mode]'))
+  b.onclick = () => {
+    select('[data-mode]', b)
+    load(b.dataset.mode)
+  }
+
+for (const b of document.querySelectorAll('[data-tab]'))
+  b.onclick = () => {
+    select('[data-tab]', b)
+    tab = b.dataset.tab
+    $('q').value = ''
+    render()
+  }
+
+for (const id of ['q', 'trader', 'usage', 'fir', 'kappa', 'season']) $(id).oninput = render
+
+for (const chip of document.querySelectorAll('[data-sample]')) {
+  chip.onclick = () => {
+    $('question').value = chip.dataset.sample
+    $('question').focus()
+  }
+}
+
+const copyMcpBtn = $('copyMcpBtn')
+if (copyMcpBtn) {
+  copyMcpBtn.onclick = async () => {
+    const url = location.origin + '/mcp'
+    try {
+      await navigator.clipboard.writeText(url)
+      copyMcpBtn.textContent = '已复制'
+      setTimeout(() => {
+        copyMcpBtn.textContent = '复制地址'
+      }, 1500)
+    } catch {
+      copyMcpBtn.textContent = url
+    }
+  }
+}
+
+document.querySelector('form').onsubmit = async (e) => {
+  e.preventDefault()
+  const button = e.target.querySelector('button[type=submit]')
+  button.disabled = true
+  const session = (chatSession = new AbortController())
+  $('answerBox').hidden = false
+  $('sources').textContent = ''
+  $('answer').textContent = '正在检索…'
+  const key = $('key').value || undefined
+  $('key').value = ''
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      signal: session.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, question: $('question').value, key }),
+    })
+    if (!res.ok) {
+      $('answer').textContent = (await res.json()).error
+      return
+    }
+    $('answer').textContent = ''
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer = ''
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const events = (buffer + value).split('\n\n')
+      buffer = events.pop()
+      for (const event of events) {
+        const data = JSON.parse(event.slice(6))
+        if (data.sources) $('sources').textContent = '参考：' + data.sources.join(' / ')
+        if (data.text || data.error) $('answer').textContent += data.text || data.error
+      }
+    }
+  } catch {
+    if (!session.signal.aborted) $('answer').textContent = '请求失败，查表仍可用。'
+  } finally {
+    button.disabled = false
+  }
+}
+
+load(mode)

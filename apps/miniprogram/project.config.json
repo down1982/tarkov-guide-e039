@@ -1,0 +1,8 @@
+{
+  "projectname": "tarkov-guide-e039",
+  "compileType": "miniprogram",
+  "appid": "touristappid",
+  "miniprogramRoot": "miniprogram/",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "setting": { "es6": true, "minified": true, "urlCheck": true, "postcss": true }
+}

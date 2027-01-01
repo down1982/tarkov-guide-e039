@@ -2,4 +2,7 @@
 **/dist/
 **/build/
 **/generated/
+apps/miniprogram/cloudfunctions/syncData/snapshot.js
+apps/miniprogram/cloudfunctions/guide/query.js
+apps/miniprogram/cloudfunctions/guide/context.js
 package-lock.json

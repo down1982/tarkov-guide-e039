@@ -1,0 +1,22 @@
+<view class="page">
+  <view class="bar"><text class="eyebrow">EFT {{version}} / 速查</text><view class="row">
+    <view wx:for="{{modes}}" wx:key="*this" data-field="mode" data-index="{{index}}" bindtap="change" class="chip {{mode===index?'active':''}}">{{item}}</view>
+  </view></view>
+  <view class="bar tabs">
+    <view wx:for="{{tabs}}" wx:key="*this" data-field="tab" data-index="{{index}}" bindtap="change" class="tab {{tab===index?'selected':''}}">{{item}}</view>
+  </view>
+  <input class="search" data-field="query" bindinput="input" value="{{query}}" placeholder="输入名称、关键词或别名" maxlength="120"/>
+  <view class="row" wx:if="{{tab===0}}">
+    <switch type="checkbox" color="#c94720" checked="{{kappa}}" data-field="kappa" bindchange="input"/>Kappa 必需
+    <block wx:if="{{mode===2}}"><switch type="checkbox" color="#c94720" checked="{{season}}" data-field="season" bindchange="input"/>赛季专属</block>
+  </view>
+  <view class="row" wx:if="{{tab===1}}">
+    <switch type="checkbox" color="#c94720" checked="{{fir}}" data-field="fir" bindchange="input"/>仅 FIR
+    <picker range="{{usages}}" value="{{usage}}" data-field="usage" bindchange="input"><view class="chip">{{usages[usage]}} ▾</view></picker>
+  </view>
+  <view class="bar"><text class="muted">{{total}} 条记录 · tarkov.dev</text><view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view></view>
+  <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
+    <view><view class="title">{{item.name}}</view><text class="muted">{{item.meta}}</text></view><text>›</text>
+  </view>
+  <view wx:if="{{!total}}" class="card">没有匹配结果，试试取消筛选。</view>
+</view>

@@ -1,7 +1,7 @@
 # Tarkov Guide [e039] — 总体架构设计
 
-> - **Short ID**：e039（仓库 / 目录 / 人类引用：	arkov-guide-e039）
-> - **Full UUID**：$fullUuid（manifest.json / MCP Server / 全局机器唯一标识，长短 ID 前缀一致、天然并存）
+> - **Short ID**：e039（仓库 / 目录 / 人类引用：tarkov-guide-e039）
+> - **Full UUID**：e039b329-6dad-4a2f-bf70-2613209245f2（manifest.json / MCP Server / 全局机器唯一标识，长短 ID 前缀一致、天然并存）
 
 ## 1. 设计原则
 
@@ -11,7 +11,7 @@
    - 公开 Web 攻略站（通过 EdgeOne Pages / Cloudflare Pages + Workers）
    - 微信小程序（通过 CloudBase 云存储 / 云函数）
 3. **严格合规与成本可控**：
-   - **小程序端**：仅通过小程序基础库或小程序云函数调用微信云开发 AI 资源包（遵循 2026-12-24 来源治理新规），**禁止任何外部反代**；单次请求上下文严格压缩至 `<= 6K–8K Tokens`（远低于官方 50K Token 风控线）。
+   - **小程序端**：仅通过小程序基础库或小程序云函数调用微信云开发 AI 资源包（遵循[成长计划来源治理规则](https://docs.cloudbase.net/ai/ai-inspire-plan-guide)），**禁止任何外部反代**；单次请求上下文严格压缩至 `<= 6K–8K Tokens`（远低于官方 50K Token 风控线）。
    - **Web / MCP 端**：Web 免费问答通过独立边缘代理转发公益 OpenAI 兼容 API（环境变量配置，不写死密钥），内置 IP 限流、输入长度限制、领域 System Prompt 锁死与防滥用校验；Remote MCP 仅做结构化数据与攻略检索，不消耗推理额度。
 
 ---
@@ -33,7 +33,7 @@ tarkov-guide-e039/
 │   ├── guides/                     # 人工+AI共维护的中文机制软攻略 (Markdown + frontmatter)
 │   │   ├── season2-untar-control.md
 │   │   ├── kappa-requirements.md
-│   │   └── newbie-pve-tips.md
+│   │   └── pve-getting-started.md
 │   └── llms.txt                    # 面向 Agent 的标准入口清单
 ├── packages/
 │   ├── data-pipeline/              # 数据同步、清洗、赛季补丁合并、索引构建脚本

@@ -1,2 +1,4 @@
 * text=auto eol=lf
 data/generated/*.json linguist-generated=true
+apps/miniprogram/miniprogram/generated/*.js linguist-generated=true
+apps/miniprogram/cloudfunctions/syncData/snapshot.js linguist-generated=true

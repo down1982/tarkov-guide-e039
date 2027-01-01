@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { unstable_dev } from 'wrangler'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { chromium } from 'playwright'
+import { mkdirSync } from 'node:fs'
 const worker = await unstable_dev('packages/mcp-web/src/worker.mjs', {
   config: 'packages/mcp-web/wrangler.toml',
   ip: '127.0.0.1',
@@ -11,6 +13,7 @@ const worker = await unstable_dev('packages/mcp-web/src/worker.mjs', {
 })
 const base = 'http://127.0.0.1:' + worker.port
 const client = new Client({ name: 'e039-smoke', version: '1.0' })
+let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
   assert.equal((await client.listTools()).tools.length, 6)
@@ -43,7 +46,65 @@ try {
   }
   console.log('Limiter', statuses)
   assert.deepEqual(statuses, [422, 422, 422, 422, 422, 422, 429])
+  browser = await chromium.launch({ channel: process.platform === 'win32' ? 'chrome' : undefined })
+  mkdirSync('.cache', { recursive: true })
+  for (const width of [1366, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 } })
+    page.setDefaultTimeout(6000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text())
+    })
+    await page.goto(base)
+    await page.waitForSelector('#results button')
+    await page.check('#kappa')
+    assert.match(await page.innerText('#count'), /^11 /)
+    await page.fill('#q', '收藏家')
+    assert.match(await page.innerText('#detail'), /Fence/)
+    await page.screenshot({ path: '.cache/web-' + width + '.png', fullPage: true })
+    await page.click('#detail button')
+    assert.doesNotMatch(await page.innerText('h1:visible'), /^收藏家$/)
+    await page.click('[data-tab=items]')
+    await page.selectOption('#usage', 'collector')
+    await page.check('#fir')
+    assert.match(await page.innerText('#count'), /^44 /)
+    await page.click('[data-tab=hideout]')
+    await page.fill('#q', '工作台')
+    assert.match(await page.innerText('#detail'), /Lv.2/)
+    await page.click('[data-mode=pvps]')
+    await page.click('[data-tab=guides]')
+    await page.fill('#q', 'UNTAR')
+    await page.getByText('过检查点', { exact: true }).waitFor()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('[data-tab=chat]')
+    await page.waitForSelector('#question')
+    let posted
+    await page.route('**/api/chat', async (route) => {
+      posted = route.request().postDataJSON()
+      await route.fulfill({
+        contentType: 'text/event-stream; charset=utf-8',
+        body: [{ sources: ['UNTAR 规则'] }, { text: '先装备' }, { text: '电台' }, { done: true }]
+          .map((frame) => 'data: ' + JSON.stringify(frame) + '\n\n')
+          .join(''),
+      })
+    })
+    await page.fill('#question', 'UNTAR 检查点怎么过？')
+    await page.click('#chat summary')
+    await page.fill('#key', 'local-test-value')
+    await page.click('#chat .primary')
+    await page.getByText('先装备电台', { exact: true }).waitFor()
+    assert.equal(posted.mode, 'pvps')
+    assert.equal(posted.key, 'local-test-value')
+    assert.equal(await page.inputValue('#key'), '')
+    assert.match(await page.innerText('#sources'), /UNTAR/)
+    assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
+    assert.deepEqual(errors, [])
+    console.log('Chrome OK', width)
+    await page.close()
+  }
 } finally {
+  await browser?.close()
   await client.close()
   await worker.stop()
 }

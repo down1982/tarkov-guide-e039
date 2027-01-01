@@ -13,11 +13,15 @@
     "dev": "npm run build && wrangler dev --config packages/mcp-web/wrangler.toml --ip 127.0.0.1",
     "deploy": "npm run build && wrangler deploy --config packages/mcp-web/wrangler.toml",
     "smoke": "npm run build && node scripts/edge-smoke.mjs && node scripts/smoke.mjs",
-    "lint": "prettier --check \"packages/**/*.{mjs,js}\" \"scripts/*.mjs\" \"tests/*.mjs\" \"edge-functions/**/*.js\""
+    "mini": "node apps/miniprogram/build.mjs",
+    "postsync": "npm run mini",
+    "lint": "prettier --check packages/**/*.{mjs,js,html,css} apps/**/*.js apps/**/*.mjs scripts/*.mjs tests/*.mjs edge-functions/**/*.js"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "esbuild": "^0.28.2",
+    "miniprogram-compiler": "^0.2.3",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "wrangler": "^4.177.0"
   },
