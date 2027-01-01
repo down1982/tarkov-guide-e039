@@ -1,5 +1,7 @@
-const store = require('../../store')
-const { detail, keepAdvice } = require('../../generated/query')
+const store = require('../../../store')
+const loadRecipes = require('../../generated/recipes')
+const { detail, keepAdvice } = require('../../../generated/query')
+
 const types = {
   giveItem: '上交',
   findItem: '寻找',
@@ -13,30 +15,91 @@ const state = { complete: '完成', active: '进行中', failed: '失败' }
 const fmtRub = (v) => (v ? v.toLocaleString('en-US') + ' ₽' : '—')
 
 Page({
-  data: { title: '读取中', meta: '', banner: '', badges: [], sections: [], links: [] },
+  data: {
+    title: '读取中',
+    meta: '',
+    banner: '',
+    badges: [],
+    sections: [],
+    links: [],
+    canToggleTask: false,
+    taskDone: false,
+    hideoutToggles: [],
+    mapRouteName: '',
+    mapTaskCount: 0,
+  },
   onLoad({ mode, kind, id }) {
-    if (
-      !['pve', 'pvp', 'pvps'].includes(mode) ||
-      !['tasks', 'items', 'hideout', 'guides', 'ammo', 'maps'].includes(kind)
-    )
-      return wx.navigateBack()
+    const validKinds = ['tasks', 'items', 'hideout', 'guides', 'ammo', 'maps', 'traders', 'prestige']
+    if (!['pve', 'pvp', 'pvps'].includes(mode) || !validKinds.includes(kind)) return wx.navigateBack()
     this.mode = mode
-    const db = store.load(mode)
-    const row = db[kind].find((x) => x.id === decodeURIComponent(id))
-    if (!row) return this.setData({ title: '该模式无此记录' })
+    this.kind = kind
+    this.rowId = decodeURIComponent(id || '')
+    this.renderDetail()
+  },
+  renderDetail() {
+    const mode = this.mode
+    const kind = this.kind
+    const rowId = this.rowId
+    const rawDb = store.loadRaw(mode)
+    const filteredDb = store.load(mode)
+    const { crafts, barters } = loadRecipes(mode)
+
     let meta = ''
     let banner = ''
     const badges = []
     const sections = []
     const links = []
+    let canToggleTask = false
+    let taskDone = false
+    let hideoutToggles = []
+    let mapRouteName = ''
+    let mapTaskCount = 0
+
+    if (kind === 'prestige') {
+      const list = rawDb.prestige || []
+      badges.push({ text: mode.toUpperCase(), tone: mode === 'pvps' ? 'badge-indigo' : 'badge-green' })
+      badges.push({ text: list.length + ' 级威望', tone: 'badge-gold' })
+      meta = '威望晋升条件 · ' + mode.toUpperCase()
+      if (!list.length) {
+        sections.push({ heading: '当前模式无威望系统', text: '赛季模式（PvPS）不开放 Prestige 威望晋升。' })
+      } else {
+        for (const p of list) {
+          sections.push({
+            heading: p.name + '（Prestige ' + p.level + '）',
+            text: p.conditions.map((c) => '· ' + c.text).join('\n') || '具体晋升条件请以游戏内威望界面为准。',
+          })
+        }
+      }
+      this.setData({
+        title: '威望系统（Prestige）',
+        meta,
+        banner,
+        badges,
+        sections,
+        links,
+        canToggleTask,
+        taskDone,
+        hideoutToggles,
+        mapRouteName,
+        mapTaskCount,
+      })
+      return
+    }
+
+    const sourceList = kind === 'items' ? filteredDb.items : rawDb[kind] || []
+    const row = sourceList.find((x) => x.id === rowId)
+    if (!row) return this.setData({ title: '该模式无此记录', sections: [], links: [], badges: [] })
 
     if (kind === 'tasks') {
-      const t = detail(db, row.id)
+      const t = detail(rawDb, row.id)
+      canToggleTask = true
+      taskDone = store.isTaskDone(mode, row.id)
       badges.push({ text: t.trader, tone: '' })
       if (t.level) badges.push({ text: 'Lv.' + t.level, tone: '' })
       for (const m of (t.maps || []).slice(0, 3)) badges.push({ text: m, tone: '' })
       if (t.kappa) badges.push({ text: 'Kappa 必需', tone: 'badge-gold' })
       if (t.season) badges.push({ text: '赛季专属', tone: 'badge-indigo' })
+      if (taskDone) badges.push({ text: '已标记完成', tone: 'badge-green' })
       if (t.source) banner = '赛季补充资料，具体条件请以游戏内任务面板为准。'
       meta = [t.trader, t.level ? 'Lv.' + t.level : '', t.kappa ? 'Kappa' : ''].filter(Boolean).join(' · ')
       if (t.keys && t.keys.length) {
@@ -70,6 +133,7 @@ Page({
           const status = (edge && edge.status) || node.status
           links.push({
             heading,
+            kind: 'tasks',
             id: node.id,
             name: node.name + (status ? ' · ' + status.map((s) => state[s] || s).join('/') : ''),
           })
@@ -86,10 +150,19 @@ Page({
       if (row.noEar) badges.push({ text: '阻挡耳机', tone: 'badge-indigo' })
       badges.push({
         text: adv.verdict,
-        tone: adv.priority === 'critical' ? 'badge-gold' : adv.priority === 'high' ? 'badge-green' : '',
+        tone:
+          adv.priority === 'critical'
+            ? 'badge-gold'
+            : adv.priority === 'high' || adv.priority === 'done'
+              ? 'badge-green'
+              : '',
       })
       if (adv.noFlea) badges.push({ text: '禁跳蚤', tone: 'badge-indigo' })
-      meta = row.uses.length ? '寻找与上交可能共用同一批，不要重复计算。' : '当前模式无任务/藏身处消耗记录。'
+      meta = row.uses.length
+        ? '寻找与上交可能共用同一批，不要重复计算。'
+        : row.allNeedsDone
+          ? '按本地进度，该物品所有任务/藏身处需求均已完成。'
+          : '当前模式无任务/藏身处消耗记录。'
       sections.push({
         heading: '留卖建议 · ' + mode.toUpperCase(),
         text: [
@@ -125,11 +198,11 @@ Page({
             (u.optional ? ' · 可选' : '') +
             (u.fir ? ' · 需要 FIR' : ''),
         })
-      const crafts = (db.crafts || []).filter((c) => c.out.id === row.id)
-      if (crafts.length) {
+      const outCrafts = crafts.filter((c) => c.out.id === row.id)
+      if (outCrafts.length) {
         sections.push({
           heading: '藏身处 FIR 制造',
-          text: crafts
+          text: outCrafts
             .slice(0, 6)
             .map(
               (c) =>
@@ -144,11 +217,11 @@ Page({
             .join('\n'),
         })
       }
-      const barters = (db.barters || []).filter((b) => b.out.id === row.id)
-      if (barters.length) {
+      const outBarters = barters.filter((b) => b.out.id === row.id)
+      if (outBarters.length) {
         sections.push({
           heading: '商人以物易物',
-          text: barters
+          text: outBarters
             .slice(0, 6)
             .map(
               (b) =>
@@ -194,11 +267,11 @@ Page({
           '跳蚤参考价：' + (row.flea ? fmtRub(row.flea) + '/发' : row.noFlea ? '禁跳蚤' : '暂无跳蚤价'),
         ].join('\n'),
       })
-      const crafts = (db.crafts || []).filter((c) => c.out.id === row.id)
-      if (crafts.length) {
+      const outCrafts = crafts.filter((c) => c.out.id === row.id)
+      if (outCrafts.length) {
         sections.push({
           heading: '藏身处制造（FIR）',
-          text: crafts
+          text: outCrafts
             .map(
               (c) =>
                 c.station +
@@ -212,11 +285,11 @@ Page({
             .join('\n'),
         })
       }
-      const barters = (db.barters || []).filter((b) => b.out.id === row.id)
-      if (barters.length) {
+      const outBarters = barters.filter((b) => b.out.id === row.id)
+      if (outBarters.length) {
         sections.push({
           heading: '商人兑换',
-          text: barters
+          text: outBarters
             .slice(0, 6)
             .map(
               (b) =>
@@ -232,6 +305,8 @@ Page({
         })
       }
     } else if (kind === 'maps') {
+      mapRouteName = row.name
+      mapTaskCount = filteredDb.tasks.filter((t) => (t.maps || []).includes(row.name)).length
       badges.push({ text: mode.toUpperCase(), tone: mode === 'pvps' ? 'badge-indigo' : 'badge-green' })
       badges.push({ text: row.duration + ' 分钟', tone: 'badge-gold' })
       badges.push({ text: row.players + ' 人', tone: '' })
@@ -251,25 +326,30 @@ Page({
           : '特殊活动/剧情撤离点请以局内为准',
       })
       const scav = row.extracts.filter((e) => e.faction === 'scav')
-      if (scav.length) {
-        sections.push({ heading: 'Scav 撤离点', text: scav.map((e) => e.name).join(' · ') })
-      }
-      if (row.transits.length) {
-        sections.push({ heading: '转图通道（Transit）', text: row.transits.join(' · ') })
+      if (scav.length) sections.push({ heading: 'Scav 撤离点', text: scav.map((e) => e.name).join(' · ') })
+      for (const dest of row.transits || []) {
+        const target = (rawDb.maps || []).find((m) => m.name === dest)
+        if (target) links.push({ heading: '转图通道', kind: 'maps', id: target.id, name: '前往 ' + dest })
       }
     } else if (kind === 'hideout') {
       badges.push({ text: row.slug, tone: '' })
       badges.push({ text: row.levels.length + ' 个等级', tone: 'badge-gold' })
-      for (const l of row.levels)
+      hideoutToggles = row.levels.map((l) => ({
+        level: l.level,
+        done: store.isHideoutLevelDone(mode, row.id, l.level),
+      }))
+      for (const l of row.levels) {
+        const done = store.isHideoutLevelDone(mode, row.id, l.level)
         sections.push({
-          heading: 'Lv.' + l.level,
+          heading: 'Lv.' + l.level + (done ? '（已建）' : ''),
           text:
             [
               ...l.stations.map((s) => '前置 · ' + s.name + ' Lv.' + s.level),
               ...l.materials.map((m) => m.name + ' ×' + m.count + (m.fir ? ' · FIR' : '')),
             ].join('\n') || '无需材料',
         })
-      const stationCrafts = (db.crafts || []).filter((c) => c.station === row.name)
+      }
+      const stationCrafts = crafts.filter((c) => c.station === row.name)
       if (stationCrafts.length) {
         sections.push({
           heading: '可制造 FIR 配方（共 ' + stationCrafts.length + ' 条）',
@@ -289,21 +369,103 @@ Page({
             .join('\n'),
         })
       }
+    } else if (kind === 'traders') {
+      badges.push({ text: '货币 ' + row.currency, tone: 'badge-gold' })
+      badges.push({ text: row.levels.length + ' 档等级', tone: '' })
+      meta = '商人信任等级与热门以物易物 · ' + mode.toUpperCase()
+      sections.push({
+        heading: '信任等级（LL）门槛',
+        text: row.levels
+          .map(
+            (l) =>
+              'LL' +
+              l.level +
+              '：PMC 等级 ≥ ' +
+              l.playerLevel +
+              ' · 声望 ≥ ' +
+              l.rep +
+              (l.commerce ? ' · 流水 ' + l.commerce.toLocaleString('en-US') : '')
+          )
+          .join('\n'),
+      })
+      const traderBarters = barters.filter((b) => b.trader === row.name)
+      if (traderBarters.length) {
+        sections.push({
+          heading: '代表性以物易物（共 ' + traderBarters.length + ' 条）',
+          text: traderBarters
+            .slice(0, 15)
+            .map(
+              (b) =>
+                'LL' +
+                b.level +
+                ' · ' +
+                b.out.name +
+                (b.out.count > 1 ? '×' + b.out.count : '') +
+                ' ← ' +
+                b.in.map((r) => r.name + '×' + r.count).join(' + ')
+            )
+            .join('\n'),
+        })
+      }
     } else {
       badges.push({ text: '机制攻略 · ' + row.version, tone: 'badge-gold' })
       for (const tag of (row.tags || []).slice(0, 3)) badges.push({ text: tag, tone: '' })
       meta = '版本 ' + row.version
       sections.push(...row.sections)
     }
-    this.setData({ title: row.title || row.name, meta, banner, badges, sections, links })
+
+    this.setData({
+      title: row.title || row.name,
+      meta,
+      banner,
+      badges,
+      sections,
+      links,
+      canToggleTask,
+      taskDone,
+      hideoutToggles,
+      mapRouteName,
+      mapTaskCount,
+    })
+  },
+  toggleTask() {
+    if (!this.data.canToggleTask) return
+    store.toggleTaskDone(this.mode, this.rowId)
+    this.renderDetail()
+  },
+  toggleHideout(e) {
+    const level = Number(e.currentTarget.dataset.level)
+    store.toggleHideoutLevelDone(this.mode, this.rowId, level)
+    this.renderDetail()
+  },
+  openMapRoute() {
+    if (!this.data.mapRouteName) return
+    wx.navigateTo({
+      url: '/sub/pages/route/index?mode=' + this.mode + '&map=' + encodeURIComponent(this.data.mapRouteName),
+    })
   },
   go(e) {
+    const { id, kind } = e.currentTarget.dataset
     wx.redirectTo({
       url:
-        '/pages/detail/index?kind=tasks&mode=' +
+        '/sub/pages/detail/index?kind=' +
+        (kind || 'tasks') +
+        '&mode=' +
         this.mode +
         '&id=' +
-        encodeURIComponent(e.currentTarget.dataset.id),
+        encodeURIComponent(id),
     })
+  },
+  onShareAppMessage() {
+    return {
+      title: `塔科夫 ${this.mode.toUpperCase()} · ${this.data.title}`,
+      path:
+        '/sub/pages/detail/index?mode=' +
+        this.mode +
+        '&kind=' +
+        this.kind +
+        '&id=' +
+        encodeURIComponent(this.rowId),
+    }
   },
 })

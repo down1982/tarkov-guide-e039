@@ -17,8 +17,8 @@
    - Streamable HTTP `/mcp` 暴露 13 个低 Token 只读工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`。
    - Web 端采用深灰石板暗色体系与重绘战术矢量图标（`icon.svg` + `apple-touch-icon.png`），支持 8 大页签、390px/1366px 零水平溢出、零 `localStorage`/`sessionStorage` 写入、免 AI 交互式 S2 词条配点校验与 IP 限流/领域锁定 `/api/chat`。
 4. **微信小程序 CloudBase 双模暗色端（`apps/miniprogram/`）**
-   - 全页统一深灰石板暗色设计，内置三模式全量离线包（经跨模式去重与字符串驻留压缩控制在 ~1.70 MiB，低于 2 MiB 上限），支持任务/留物/藏身处/攻略/词条/弹药/地图全部 7 个核心页面与物品制造/兑换反查。
-   - 默认 `ENABLE_AI_QA = false` 纯工具查表过审，满足主体与类目条件后可一键启用 CloudBase 成长计划三期 AI 资源包（严格遵循微信 2026-12-24 来源治理与 `< 6000` 字节 Prompt 硬上限）。
+   - 原生 4 底部 `tabBar`（任务 / 留物 / 情报 / 赛季）+ `sub/` 分包架构：主包仅 `~1.17 MiB`、`sub/` 分包 `~0.42 MiB`（均远低于 2 MiB 上限），支持本图路线汇总、微信群转发卡片、纯本地进度勾选与 TarkovTracker JSON 导入、FIR 制造/商人兑换反查、威望与免 AI 赛季 2 词条互斥校验器。
+   - 默认 `ENABLE_AI_QA = false` 纯工具查表过审（详见 [MINIPROGRAM_SUBMISSION.md](MINIPROGRAM_SUBMISSION.md)），满足主体与类目条件后可一键启用 CloudBase 成长计划三期 AI 资源包（严格遵循微信 2026-12-24 来源治理、内置 `msgSecCheck` 与 `< 6000` 字节 Prompt 硬上限）。
 5. **防幻觉自动化评测集（`tests/eval.test.mjs`）**
    - 48 项 1.4.0 核心断言（黑话与钥匙卡消歧、三模式零串库、留卖判定、路线与地图情报、弹药/制造/兑换/商人/威望、S2 56 词条与 47 对互斥校验、`TarkovTracker.org` 只读进度过滤、末路/UNTAR/弹药/Boss RAG 召回、越狱与提示注入拒答），随 CI 每次提交自动回归。
 6. **`TarkovTracker.org` 只读进度联动（`packages/shared/progress.js` + `packages/mcp-web/src/tracker/`）**

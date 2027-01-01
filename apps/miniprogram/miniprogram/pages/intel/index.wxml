@@ -1,0 +1,65 @@
+<view class="page">
+  <view class="bar brand-bar">
+    <view class="brand-wrap">
+      <image class="brand-icon" src="/assets/brand-72.png" mode="aspectFit" />
+      <text class="eyebrow">地图与基地情报</text>
+      <text class="version-pill">EFT {{version}}</text>
+    </view>
+    <view class="mode-group">
+      <view
+        wx:for="{{modes}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        bindtap="changeMode"
+        class="mode-chip {{mode===index?'mode-chip-active':''}}"
+      >
+        <view class="dot {{index===0?'dot-pve':index===1?'dot-pvp':'dot-pvps'}}"></view>
+        <text>{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="seg-bar">
+    <view
+      wx:for="{{subTabs}}"
+      wx:key="*this"
+      class="seg-btn {{subTab===index?'seg-btn-active':''}}"
+      data-index="{{index}}"
+      bindtap="changeSubTab"
+    >{{item}}</view>
+  </view>
+
+  <input
+    class="search"
+    placeholder-class="placeholder"
+    bindinput="input"
+    value="{{query}}"
+    placeholder="{{subTab===0?'搜地图或 Boss 黑话（如 末路 / 三狗 / 导游 / 疗养院）':subTab===1?'搜藏身处设施（如 工作台 / 洗脚圈 / 矿场）':subTab===2?'搜商人名称（如 Prapor / Jaeger / Mechanic）':'搜 1.4 攻略关键词（如 末路 / UNTAR / Kappa）'}}"
+    maxlength="120"
+  />
+
+  <view wx:if="{{subTab===2 && prestigeCount>0}}" class="card bar card-selected" bindtap="openPrestige">
+    <view class="card-main">
+      <view class="title">威望系统（Prestige 1–{{prestigeCount}}）</view>
+      <text class="muted">查看各档威望晋升等级、技能与条件清单</text>
+    </view>
+    <text class="card-arrow">›</text>
+  </view>
+
+  <view class="bar meta-bar">
+    <text class="dim">{{total}} 条记录 · {{modes[mode]}} 模式</text>
+  </view>
+
+  <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
+    <view class="card-main">
+      <view class="title">{{item.name}}</view>
+      <text class="muted">{{item.meta}}</text>
+      <view class="badge-row" wx:if="{{item.tag}}">
+        <text class="badge {{item.tagTone}}">{{item.tag}}</text>
+      </view>
+    </view>
+    <text class="card-arrow">›</text>
+  </view>
+
+  <view wx:if="{{!total}}" class="card empty-card">没有匹配结果，试试换个关键词。</view>
+</view>

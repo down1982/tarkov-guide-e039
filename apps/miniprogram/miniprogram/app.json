@@ -1,11 +1,56 @@
 {
-  "pages": ["pages/home/index", "pages/detail/index", "pages/qa/index"],
+  "pages": ["pages/home/index", "pages/loot/index", "pages/intel/index", "pages/season/index"],
+  "subpackages": [
+    {
+      "root": "sub",
+      "name": "detailPkg",
+      "pages": ["pages/detail/index", "pages/route/index", "pages/qa/index"]
+    }
+  ],
+  "preloadRule": {
+    "pages/home/index": {
+      "network": "all",
+      "packages": ["detailPkg"]
+    }
+  },
   "window": {
     "navigationBarTitleText": "塔科夫行动手册",
     "navigationBarBackgroundColor": "#0d1014",
     "navigationBarTextStyle": "white",
     "backgroundColor": "#0d1014",
     "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#6c7a8d",
+    "selectedColor": "#cbb27c",
+    "backgroundColor": "#0d1014",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "任务",
+        "iconPath": "assets/tabs/tasks.png",
+        "selectedIconPath": "assets/tabs/tasks-active.png"
+      },
+      {
+        "pagePath": "pages/loot/index",
+        "text": "留物",
+        "iconPath": "assets/tabs/loot.png",
+        "selectedIconPath": "assets/tabs/loot-active.png"
+      },
+      {
+        "pagePath": "pages/intel/index",
+        "text": "情报",
+        "iconPath": "assets/tabs/intel.png",
+        "selectedIconPath": "assets/tabs/intel-active.png"
+      },
+      {
+        "pagePath": "pages/season/index",
+        "text": "赛季",
+        "iconPath": "assets/tabs/season.png",
+        "selectedIconPath": "assets/tabs/season-active.png"
+      }
+    ]
   },
   "sitemapLocation": "sitemap.json"
 }

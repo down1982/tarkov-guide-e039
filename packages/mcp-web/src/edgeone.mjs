@@ -1,5 +1,5 @@
 import { createHandler } from './worker.mjs'
-import snapshot from '../../../apps/miniprogram/miniprogram/generated/snapshot.js'
+import snapshot from '../../../apps/miniprogram/cloudfunctions/syncData/snapshot.js'
 
 const handler = createHandler()
 const windows = new Map()

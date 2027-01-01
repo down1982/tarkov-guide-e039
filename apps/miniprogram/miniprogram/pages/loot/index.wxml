@@ -1,0 +1,76 @@
+<view class="page">
+  <view class="bar brand-bar">
+    <view class="brand-wrap">
+      <image class="brand-icon" src="/assets/brand-72.png" mode="aspectFit" />
+      <text class="eyebrow">留物与弹药</text>
+      <text class="version-pill">EFT {{version}}</text>
+    </view>
+    <view class="mode-group">
+      <view
+        wx:for="{{modes}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        bindtap="changeMode"
+        class="mode-chip {{mode===index?'mode-chip-active':''}}"
+      >
+        <view class="dot {{index===0?'dot-pve':index===1?'dot-pvp':'dot-pvps'}}"></view>
+        <text>{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="seg-bar">
+    <view class="seg-btn {{subTab===0?'seg-btn-active':''}}" data-index="0" bindtap="changeSubTab">
+      留物 / 钥匙 / 装备
+    </view>
+    <view class="seg-btn {{subTab===1?'seg-btn-active':''}}" data-index="1" bindtap="changeSubTab">
+      弹药穿甲表
+    </view>
+  </view>
+
+  <input
+    class="search"
+    placeholder-class="placeholder"
+    data-field="query"
+    bindinput="input"
+    value="{{query}}"
+    placeholder="{{subTab===0?'搜留物、钥匙、护甲或黑话（如 显卡/大灯/红卡/314）':'搜弹药名或口径（如 M855A1 / 7N39 / 12/70 / 箭形弹）'}}"
+    maxlength="120"
+  />
+
+  <view class="row filter-row" wx:if="{{subTab===0}}">
+    <picker range="{{usages}}" value="{{usage}}" data-field="usage" bindchange="input">
+      <view class="chip">{{usages[usage]}} ▾</view>
+    </picker>
+    <view class="toggle-pill {{fir?'toggle-pill-on':''}}">
+      <switch type="checkbox" color="#34d399" checked="{{fir}}" data-field="fir" bindchange="input" />
+      <text>仅 FIR</text>
+    </view>
+  </view>
+
+  <view class="row filter-row" wx:else>
+    <picker range="{{calibers}}" value="{{caliberIndex}}" data-field="caliberIndex" bindchange="input">
+      <view class="chip">{{calibers[caliberIndex]}} ▾</view>
+    </picker>
+    <picker range="{{minPens}}" value="{{minPenIndex}}" data-field="minPenIndex" bindchange="input">
+      <view class="chip">{{minPens[minPenIndex]}} ▾</view>
+    </picker>
+  </view>
+
+  <view class="bar meta-bar">
+    <text class="dim">{{total}} 条记录{{subTab===0 && clearedItems>0 ? ' · 已清空 ' + clearedItems + ' 件需求' : ''}}</text>
+  </view>
+
+  <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
+    <view class="card-main">
+      <view class="title">{{item.name}}</view>
+      <text class="muted">{{item.meta}}</text>
+      <view class="badge-row" wx:if="{{item.tag}}">
+        <text class="badge {{item.tagTone}}">{{item.tag}}</text>
+      </view>
+    </view>
+    <text class="card-arrow">›</text>
+  </view>
+
+  <view wx:if="{{!total}}" class="card empty-card">没有匹配记录，试试换个关键词或口径。</view>
+</view>

@@ -1,7 +1,8 @@
-const config = require('../../config')
+const config = require('../../../config')
 Page({
   data: {
     enabled: false,
+    mode: 'pve',
     question: '',
     busy: false,
     answer: '',

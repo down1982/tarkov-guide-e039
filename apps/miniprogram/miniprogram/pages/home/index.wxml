@@ -1,6 +1,7 @@
 <view class="page">
   <view class="bar brand-bar">
     <view class="brand-wrap">
+      <image class="brand-icon" src="/assets/brand-72.png" mode="aspectFit" />
       <text class="eyebrow">TARKOV GUIDE</text>
       <text class="version-pill">EFT {{version}}</text>
     </view>
@@ -8,9 +9,8 @@
       <view
         wx:for="{{modes}}"
         wx:key="*this"
-        data-field="mode"
         data-index="{{index}}"
-        bindtap="change"
+        bindtap="changeMode"
         class="mode-chip {{mode===index?'mode-chip-active':''}}"
       >
         <view class="dot {{index===0?'dot-pve':index===1?'dot-pvp':'dot-pvps'}}"></view>
@@ -19,28 +19,17 @@
     </view>
   </view>
 
-  <view class="bar tabs">
-    <view
-      wx:for="{{tabs}}"
-      wx:key="*this"
-      data-field="tab"
-      data-index="{{index}}"
-      bindtap="change"
-      class="tab {{tab===index?'selected':''}}"
-    >{{item}}</view>
-  </view>
-
   <input
     class="search"
     placeholder-class="placeholder"
     data-field="query"
     bindinput="input"
     value="{{query}}"
-    placeholder="{{tab===4?'搜 1.4 赛季词条（如 Kappa / 保险 / 安全箱 / 大力士）':tab===5?'搜弹药或口径（如 M855A1 / 7N39 / 12/70）':tab===6?'搜地图或 Boss 黑话（如 末路 / 三狗 / 导游）':'搜任务、物品、地图或黑话（如 显卡/大灯/红卡/末路）'}}"
+    placeholder="搜任务、地图、商人或黑话（如 3x4 / 俄商 / 末路）"
     maxlength="120"
   />
 
-  <view class="row filter-row" wx:if="{{tab===0}}">
+  <view class="row filter-row">
     <picker range="{{maps}}" value="{{mapIndex}}" data-field="mapIndex" bindchange="input">
       <view class="chip">{{maps[mapIndex]}} ▾</view>
     </picker>
@@ -55,87 +44,28 @@
       <switch type="checkbox" color="#818cf8" checked="{{season}}" data-field="season" bindchange="input" />
       <text>赛季专属</text>
     </view>
+    <view class="chip chip-accent" wx:if="{{mapIndex>0}}" bindtap="openRoute">本图路线汇总 ↗</view>
   </view>
 
-  <view class="row filter-row" wx:if="{{tab===1}}">
-    <picker range="{{usages}}" value="{{usage}}" data-field="usage" bindchange="input">
-      <view class="chip">{{usages[usage]}} ▾</view>
-    </picker>
-    <view class="toggle-pill {{fir?'toggle-pill-on':''}}">
-      <switch type="checkbox" color="#34d399" checked="{{fir}}" data-field="fir" bindchange="input" />
-      <text>仅 FIR</text>
-    </view>
+  <view wx:if="{{progressTasks>0}}" class="progress-strip" bindtap="goProgress">
+    <text>本地进度生效中：已隐藏 {{progressTasks}} 个已完成任务</text>
+    <text>管理 ›</text>
   </view>
 
-  <view class="row filter-row" wx:if="{{tab===5}}">
-    <picker range="{{calibers}}" value="{{caliberIndex}}" data-field="caliberIndex" bindchange="input">
-      <view class="chip">{{calibers[caliberIndex]}} ▾</view>
-    </picker>
-    <picker range="{{minPens}}" value="{{minPenIndex}}" data-field="minPenIndex" bindchange="input">
-      <view class="chip">{{minPens[minPenIndex]}} ▾</view>
-    </picker>
+  <view class="bar meta-bar">
+    <text class="dim">{{total}} 个任务 · 离线秒查 · 数据源自 tarkov.dev</text>
   </view>
 
-  <block wx:if="{{tab===4}}">
-    <view class="card">
-      <view class="bar" style="margin: 0 0 12rpx">
-        <text class="{{modBalance>=0?'balance-ok':'balance-bad'}}">点数余额 {{modBalanceText}}</text>
-        <text class="badge {{modValid?'badge-green':'badge-rose'}}">{{modStatus}}</text>
-      </view>
-      <view class="muted">消耗 -{{modSpent}} · 补偿 +{{modGained}} · 已选 {{modSelectedCount}} 项 · 47 对互斥实时校验</view>
-      <view class="row" style="margin-top: 16rpx">
-        <picker range="{{modTypes}}" value="{{modTypeIndex}}" data-field="modTypeIndex" bindchange="input">
-          <view class="chip">{{modTypes[modTypeIndex]}} ▾</view>
-        </picker>
-        <view class="chip chip-accent" bindtap="randomMod">合法随机</view>
-        <view class="chip" bindtap="clearMod">清空</view>
+  <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
+    <view class="card-main">
+      <view class="title">{{item.name}}</view>
+      <text class="muted">{{item.meta}}</text>
+      <view class="badge-row" wx:if="{{item.tag}}">
+        <text class="badge {{item.tagTone}}">{{item.tag}}</text>
       </view>
     </view>
+    <text class="card-arrow">›</text>
+  </view>
 
-    <view
-      wx:for="{{modPersonals}}"
-      wx:key="id"
-      data-id="{{item.id}}"
-      bindtap="toggleMod"
-      class="card {{item.selected?'card-selected':''}} {{item.blocked?'card-blocked':''}}"
-    >
-      <view class="bar" style="margin: 0 0 6rpx">
-        <view class="title">{{item.name}}</view>
-        <text class="badge {{item.type==='positive'?'badge-gold':'badge-green'}}">{{item.pointsText}}</text>
-      </view>
-      <text class="muted">{{item.description}}</text>
-      <view wx:if="{{item.blocked}}" class="conflict-text">已互斥：与 {{item.blockedText}} 冲突</view>
-      <view wx:elif="{{item.exclText}}" class="excl-text">互斥：{{item.exclText}}</view>
-    </view>
-
-    <view wx:for="{{modGlobals}}" wx:key="id" class="card">
-      <view class="bar" style="margin: 0 0 6rpx">
-        <view class="title">{{item.name}}</view>
-        <text class="badge badge-indigo">全局生效</text>
-      </view>
-      <text class="muted">{{item.description}}</text>
-    </view>
-
-    <view wx:if="{{!modGlobals.length && !modPersonals.length}}" class="card empty-card">没有匹配的词条。</view>
-  </block>
-
-  <block wx:else>
-    <view class="bar meta-bar">
-      <text class="dim">{{total}} 条记录 · 数据源 tarkov.dev</text>
-      <view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view>
-    </view>
-
-    <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
-      <view class="card-main">
-        <view class="title">{{item.name}}</view>
-        <text class="muted">{{item.meta}}</text>
-        <view class="badge-row" wx:if="{{item.tag}}">
-          <text class="badge {{item.tagTone}}">{{item.tag}}</text>
-        </view>
-      </view>
-      <text class="card-arrow">›</text>
-    </view>
-
-    <view wx:if="{{!total}}" class="card empty-card">没有匹配结果，试试换个黑话或取消筛选。</view>
-  </block>
+  <view wx:if="{{!total}}" class="card empty-card">没有匹配任务，试试换个黑话或取消筛选。</view>
 </view>

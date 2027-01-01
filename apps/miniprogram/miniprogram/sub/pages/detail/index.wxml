@@ -1,0 +1,55 @@
+<view class="page">
+  <view class="badge-row" wx:if="{{badges.length}}">
+    <text wx:for="{{badges}}" wx:key="index" class="badge {{item.tone}}">{{item.text}}</text>
+  </view>
+  <view class="eyebrow" wx:if="{{meta}}">{{meta}}</view>
+  <view class="heading">{{title}}</view>
+
+  <view class="action-bar">
+    <view
+      wx:if="{{canToggleTask}}"
+      class="chip {{taskDone?'chip-green':'chip-accent'}}"
+      bindtap="toggleTask"
+    >{{taskDone ? '✓ 已标记完成（点此撤销）' : '标记为已完成'}}</view>
+    <view
+      wx:if="{{mapRouteName && mapTaskCount>0}}"
+      class="chip chip-accent"
+      bindtap="openMapRoute"
+    >本图 {{mapTaskCount}} 任务路线汇总 ↗</view>
+    <button open-type="share" class="chip-btn">转发给队友 ↗</button>
+  </view>
+
+  <view wx:if="{{hideoutToggles.length}}" class="row filter-row">
+    <view
+      wx:for="{{hideoutToggles}}"
+      wx:key="level"
+      data-level="{{item.level}}"
+      bindtap="toggleHideout"
+      class="chip {{item.done?'chip-green':''}}"
+    >{{item.done ? '✓ ' : ''}}Lv.{{item.level}} {{item.done ? '已建' : '标记已建'}}</view>
+  </view>
+
+  <view wx:if="{{banner}}" class="banner">{{banner}}</view>
+
+  <view wx:for="{{sections}}" wx:key="index" class="card">
+    <view class="section-title">{{item.heading}}</view>
+    <text class="body-text" selectable="true">{{item.text}}</text>
+  </view>
+
+  <view wx:if="{{links.length}}">
+    <view
+      wx:for="{{links}}"
+      wx:key="id"
+      class="link-card"
+      data-id="{{item.id}}"
+      data-kind="{{item.kind}}"
+      bindtap="go"
+    >
+      <view class="card-main">
+        <text class="accent">{{item.heading}}　</text>
+        <text>{{item.name}}</text>
+      </view>
+      <text class="card-arrow">›</text>
+    </view>
+  </view>
+</view>

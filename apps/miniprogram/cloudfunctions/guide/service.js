@@ -84,6 +84,16 @@ function createGuide(cloud, env) {
         return { error: '请输入本模式的具体任务、物品或机制名称' }
       // Always propagate the invocation's authenticated user, never reuse an admin AI client.
       const scoped = cloud.createNewInstance({ env: cloud.DYNAMIC_CURRENT_ENV, user: { event, context } })
+      if (scoped.openapi && scoped.openapi.security && scoped.openapi.security.msgSecCheck) {
+        const sec = await scoped.openapi.security.msgSecCheck({
+          openid: caller.OPENID,
+          scene: 2,
+          version: 2,
+          content: event.question,
+        })
+        if (sec && sec.result && sec.result.suggest && sec.result.suggest !== 'pass')
+          return { error: '问题未通过内容安全检查，请调整表述后重试' }
+      }
       const model = scoped.ai().createModel('cloudbase')
       const result = await model.generateText({
         model: env.AI_MODEL,

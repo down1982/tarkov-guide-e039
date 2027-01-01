@@ -1,0 +1,141 @@
+<view class="page">
+  <view class="bar brand-bar">
+    <view class="brand-wrap">
+      <image class="brand-icon" src="/assets/brand-72.png" mode="aspectFit" />
+      <text class="eyebrow">赛季与进度</text>
+      <text class="version-pill">EFT {{version}}</text>
+    </view>
+    <view class="mode-group">
+      <view
+        wx:for="{{modes}}"
+        wx:key="*this"
+        data-index="{{index}}"
+        bindtap="changeMode"
+        class="mode-chip {{mode===index?'mode-chip-active':''}}"
+      >
+        <view class="dot {{index===0?'dot-pve':index===1?'dot-pvp':'dot-pvps'}}"></view>
+        <text>{{item}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{ai}}" class="card bar card-selected" bindtap="openQa">
+    <view class="card-main">
+      <view class="title">攻略问答（CloudBase RAG）</view>
+      <text class="muted">基于当前模式标准数据检索 · AI 生成仅供参考</text>
+    </view>
+    <text class="accent">进入 ↗</text>
+  </view>
+
+  <view class="seg-bar">
+    <view class="seg-btn {{subTab===0?'seg-btn-active':''}}" data-index="0" bindtap="changeSubTab">
+      S2 词条配点
+    </view>
+    <view class="seg-btn {{subTab===1?'seg-btn-active':''}}" data-index="1" bindtap="changeSubTab">
+      本地进度过滤
+    </view>
+  </view>
+
+  <block wx:if="{{subTab===0}}">
+    <input
+      class="search"
+      placeholder-class="placeholder"
+      data-field="query"
+      bindinput="input"
+      value="{{query}}"
+      placeholder="搜 62 项赛季词条（如 Kappa / 保险 / 安全箱 / 大力士）"
+      maxlength="120"
+    />
+
+    <view class="card">
+      <view class="bar" style="margin: 0 0 10rpx">
+        <text class="{{modBalance>=0?'balance-ok':'balance-bad'}}">点数余额 {{modBalanceText}}</text>
+        <text class="badge {{modValid?'badge-green':'badge-rose'}}">{{modStatus}}</text>
+      </view>
+      <view class="muted">消耗 -{{modSpent}} · 补偿 +{{modGained}} · 已选 {{modSelectedCount}} 项 · 47 对互斥实时校验</view>
+      <view class="row" style="margin-top: 16rpx">
+        <picker range="{{modTypes}}" value="{{modTypeIndex}}" data-field="modTypeIndex" bindchange="input">
+          <view class="chip">{{modTypes[modTypeIndex]}} ▾</view>
+        </picker>
+        <view class="chip chip-accent" bindtap="randomMod">合法随机</view>
+        <view class="chip" bindtap="clearMod">清空</view>
+        <button open-type="share" class="chip-btn">分享配点 ↗</button>
+      </view>
+    </view>
+
+    <view
+      wx:for="{{modPersonals}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="toggleMod"
+      class="card {{item.selected?'card-selected':''}} {{item.blocked?'card-blocked':''}}"
+    >
+      <view class="bar" style="margin: 0 0 6rpx">
+        <view class="title">{{item.name}}</view>
+        <text class="badge {{item.type==='positive'?'badge-gold':'badge-green'}}">{{item.pointsText}}</text>
+      </view>
+      <text class="muted">{{item.description}}</text>
+      <view wx:if="{{item.blocked}}" class="conflict-text">已互斥：与 {{item.blockedText}} 冲突</view>
+      <view wx:elif="{{item.exclText}}" class="excl-text">互斥：{{item.exclText}}</view>
+    </view>
+
+    <view wx:for="{{modGlobals}}" wx:key="id" class="card">
+      <view class="bar" style="margin: 0 0 6rpx">
+        <view class="title">{{item.name}}</view>
+        <text class="badge badge-indigo">全局生效</text>
+      </view>
+      <text class="muted">{{item.description}}</text>
+    </view>
+
+    <view wx:if="{{!modGlobals.length && !modPersonals.length}}" class="card empty-card">没有匹配的词条。</view>
+  </block>
+
+  <block wx:else>
+    <view class="card">
+      <view class="section-title">纯设备本地进度 · {{modes[mode]}}</view>
+      <text class="muted">进度仅保存在当前手机本地缓存，不联网、不上传服务器、无需登录。可在任意任务或藏身处详情页点击「标记已完成」实时更新留物建议。</text>
+      <view class="stat-grid" style="margin-top: 18rpx">
+        <view class="stat-box">
+          <view class="dim">已完成任务</view>
+          <view class="stat-val stat-val-green">{{progressTasks}}</view>
+        </view>
+        <view class="stat-box">
+          <view class="dim">已建藏身处等级</view>
+          <view class="stat-val">{{progressHideout}}</view>
+        </view>
+        <view class="stat-box">
+          <view class="dim">已清空留物需求</view>
+          <view class="stat-val stat-val-gold">{{progressCleared}}</view>
+        </view>
+        <view class="stat-box">
+          <view class="dim">当前模式</view>
+          <view class="stat-val">{{modes[mode]}}</view>
+        </view>
+      </view>
+      <button wx:if="{{progressTasks>0 || progressHideout>0}}" class="btn-ghost" bindtap="clearProg">
+        清空 {{modes[mode]}} 本地进度
+      </button>
+    </view>
+
+    <view class="card">
+      <view class="section-title">离线导入 TarkovTracker 进度 JSON</view>
+      <text class="muted">将 TarkovTracker 导出的 JSON 粘贴到下方（纯本地解析，不发起网络请求）：</text>
+      <textarea
+        class="search"
+        placeholder-class="placeholder"
+        maxlength="-1"
+        data-field="jsonInput"
+        bindinput="input"
+        value="{{jsonInput}}"
+        placeholder='{"tasksProgress":[{"id":"...","complete":true}],"hideoutModulesProgress":[]}'
+      />
+      <button class="btn-primary" bindtap="importJson">本地解析并应用</button>
+      <view wx:if="{{jsonMsg}}" class="muted" style="color: #34d399; margin-top: 8rpx">{{jsonMsg}}</view>
+    </view>
+
+    <view class="card">
+      <view class="section-title">关于本工具</view>
+      <text class="muted">非官方开源玩家资料查询工具（tarkov-guide-e039）。游戏基础数据源自社区开源项目 tarkov.dev，不读取游戏进程、不采集个人隐私信息。</text>
+    </view>
+  </block>
+</view>

@@ -29,7 +29,7 @@ npm run dev
 | `npm run smoke` | 本地 Worker、13 工具 MCP SDK、Chrome（1366/390 含弹药/地图/词条校验）和 EdgeOne 适配验收 |
 | `npm run deploy -- --dry-run` | 检查 Workers 发布包与绑定，不上线 |
 
-参阅 [数据约定](docs/DATA.md)、[部署与验收手册](docs/DEPLOYMENT.md)、[路线图与边界](docs/ROADMAP.md)、[本地验收记录](docs/VERIFICATION.md) 和 [Agent 索引](data/llms.txt)。三端复用 `packages/shared` 的检索与路线逻辑，生成文件由构建脚本维护。
+参阅 [数据约定](docs/DATA.md)、[部署与验收手册](docs/DEPLOYMENT.md)、[小程序提审准备清单](docs/MINIPROGRAM_SUBMISSION.md)、[路线图与边界](docs/ROADMAP.md)、[本地验收记录](docs/VERIFICATION.md) 和 [Agent 索引](data/llms.txt)。三端复用 `packages/shared` 的检索与路线逻辑，生成文件由构建脚本维护。
 
 ## 三大核心模块
 
@@ -40,8 +40,8 @@ npm run dev
    - 部署于无服务器边缘节点（Cloudflare Workers / 腾讯云 EdgeOne Pages）或本机 Tailscale 私网，提供公开 **Streamable HTTP Remote MCP（`/mcp`）**，暴露 **13 个只读工具**：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`（含模式留卖建议与任务钥匙/装备筛选）、`get_hideout_requirements`、`search_guides`、`plan_map_route`（多任务按图路线、地图情报与必带钥匙汇总）、`get_s2_modifiers`（赛季 2 6 全局 + 56 个人词条 + 47 对互斥校验）、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`。支持可选请求头 `X-TarkovTracker-Token`（`PVE_`/`PVP_`/`SZN_`）单次请求级按个人进度过滤已完成任务与藏身处（零落库、响应强制 `Cache-Control: no-store`）。
    - 提供深灰石板暗色 Web 攻略检索（任务/留物/弹药/地图/藏身处/攻略/词条/攻略问答全覆盖，含本图路线汇总、物品制造/兑换反查、交互式 S2 词条互斥校验与仅内存态 `TarkovTracker.org` 只读进度过滤，零本地存储写入）与带 IP 限流/领域锁定的 `/api/chat`（支持 BYOK）。
 3. **微信小程序端 (`apps/miniprogram` + `cloudfunctions/`)**
-   - 原生工程统一为深灰石板暗色风格，内置三模式全量离线查表包（经跨模式去重与字符串驻留压缩控制在 ~1.70 MiB，低于 2 MiB 上限），支持黑话搜索、任务前置链、留卖与制造/兑换反查、弹药穿甲表、地图 Boss/撤离点、藏身处与免 AI 赛季 2 词条互斥校验器。
-   - 严格遵守微信 **小程序成长计划（三期 2027-01-01 ~ 2027-06-30）** 与 2026-12-24 来源治理规范：默认 `ENABLE_AI_QA = false` 纯工具过审，仅通过小程序基础库或小程序云函数调用官方 AI 资源包，严禁外部反代，单次 Prompt 严格控制在 `<= 6000` 字节（远低于 50K Token 风控线）。
+   - 原生工程采用深灰石板暗色体系与 **4 原生底部 `tabBar`**（任务 / 留物 / 情报 / 赛季）+ **`sub/` 分包**架构：主包仅 `~1.17 MiB`（留出 800+ KB 裕量）、`sub/` 分包 `~0.42 MiB`，支持本图钥匙路线汇总、微信群转发卡片、黑话/弹药/地图/商人威望/FIR 制造与以物易物反查、纯本地进度勾选与 TarkovTracker JSON 离线导入、免 AI 赛季 2 词条互斥校验器。
+   - 严格遵守微信 **小程序成长计划（三期 2027-01-01 ~ 2027-06-30）** 与 2026-12-24 来源治理规范：默认 `ENABLE_AI_QA = false` 纯工具过审（完整提审素材与隐私清单见 [MINIPROGRAM_SUBMISSION.md](docs/MINIPROGRAM_SUBMISSION.md)），仅通过小程序云函数校验来源并结合 `msgSecCheck` 调用官方 AI 资源包，严禁外部反代，单次 Prompt `<= 6000` 字节。
 
 ## Agent 3 行接入示例
 

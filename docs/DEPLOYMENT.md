@@ -72,6 +72,8 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 
 ## 4　微信小程序与 CloudBase
 
+> 完整提审素材包、类目模板、隐私保护指引与体验版验收清单见 [MINIPROGRAM_SUBMISSION.md](MINIPROGRAM_SUBMISSION.md)。
+
 ### 注册、报名和纯工具预览
 
 1. 在[微信公众平台](https://mp.weixin.qq.com/)注册小程序，完成主体核验，按实际服务选择类目，配置管理员与开发成员。检查所需备案、隐私保护指引、内容授权及平台审核条件。
