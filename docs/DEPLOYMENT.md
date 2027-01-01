@@ -89,3 +89,17 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 3. guide 在本次调用内用 user 对象传递 event、context，调用 cloudbase 分组的 generateText。小程序不接入 Web 问答、外部代理或 BYOK。仅发送检索片段与本次问题，原始问题最多 300 个 UTF-16 单元，系统与用户正文分别截到 4600 和 1000 UTF-8 字节，序列化消息超过 6000 字节直接拒绝。字节数是保守预算，不是厂商精确分词数。监测控制台实际 Token 消耗，遵守[来源治理](https://docs.cloudbase.net/changelog/updates/growth-plan-ai-pack-source-governance)和单次输入不超过 50K Token 的规则。
 4. 在体验版验证无关问题拒绝、断网提示、关闭开关后阻断旧客户端。核对模型消耗来源、输出标识、内容安全方案、隐私说明和投诉通道。上传版本、指定体验成员，在公众平台版本管理中提交审核，说明入口与实际功能，通过后再发布。条件不足时保持问答关闭。
 5. 需要停用时先关闭云端 ENABLE_AI_QA，再发工具版。数据回退使用前一版打包的 syncData 发布，已缓存更新攻略的客户端需清理卡片缓存或以新的同步时间重新发布修正版。Web 可回退到上一部署并撤销模型密钥。
+
+## 5　本机常驻与 Tailscale 私网路径映射
+
+支持零依赖原生 Node.js 常驻运行，并通过 `tailscale serve` 复用同一 Tailscale HTTPS 域名与 443 端口按路径挂载（不额外暴露公网或新开外部端口）：
+
+```sh
+npm run build
+HOST=127.0.0.1 PORT=8787 BASE_PATH=/tarkov-guide npm run serve
+tailscale serve --bg --set-path /tarkov-guide http://127.0.0.1:8787
+```
+
+- 仅监听 `127.0.0.1` 回环地址，通过代理头还原外部 HTTPS Origin，保持同源安全校验与 IP/Tailscale 身份限流。
+- 经由代理访问时自动为首页注入 `<base href="/tarkov-guide/" />` 并改写 `/llms.txt` 与 MCP 端点路径；本机直连 `http://127.0.0.1:8787/` 仍保持根路径可用。
+- 可通过 `ENV_FILE=/path/to/private.env`（置于仓库外，不提交 Git）按需加载 `LLM_BASE_URL`、`LLM_MODEL`、`LLM_API_KEY`。

@@ -10,6 +10,7 @@
     "check": "node scripts/check.mjs && npm run lint",
     "test": "node --test tests/*.test.mjs",
     "build": "node packages/mcp-web/build.mjs",
+    "serve": "npm run build && node packages/mcp-web/src/node-server.mjs",
     "dev": "npm run build && wrangler dev --config packages/mcp-web/wrangler.toml --ip 127.0.0.1",
     "deploy": "npm run build && wrangler deploy --config packages/mcp-web/wrangler.toml",
     "smoke": "npm run build && node scripts/edge-smoke.mjs && node scripts/smoke.mjs",

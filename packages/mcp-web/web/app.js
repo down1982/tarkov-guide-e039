@@ -8,6 +8,7 @@ const {
 } = require('../../shared/query')
 const { normalizeProgress, applyProgress } = require('../../shared/progress')
 const $ = (id) => document.getElementById(id)
+const appUrl = (path) => new URL(path, document.baseURI)
 
 let mode = 'pve',
   tab = 'tasks',
@@ -629,7 +630,7 @@ async function load(target) {
   $('count').textContent = ''
   $('version').textContent = '加载中…'
   try {
-    const res = await fetch('/db/' + mode + '.json')
+    const res = await fetch(appUrl('db/' + mode + '.json'))
     const value = await res.json()
     if (mode !== target) return
     rawDb = { ...value, guides: value.guides.filter((g) => g.modes.includes(mode)) }
@@ -696,7 +697,7 @@ $('ttFetchBtn').onclick = async () => {
   $('ttFetchBtn').disabled = true
   $('ttMsg').textContent = '正在读取只读进度…'
   try {
-    const res = await fetch('/api/progress', {
+    const res = await fetch(appUrl('api/progress'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode, token }),
@@ -753,10 +754,12 @@ for (const chip of document.querySelectorAll('[data-sample]')) {
   }
 }
 
+const mcpUrl = appUrl('mcp')
+if ($('mcpPath')) $('mcpPath').textContent = mcpUrl.pathname
 const copyMcpBtn = $('copyMcpBtn')
 if (copyMcpBtn) {
   copyMcpBtn.onclick = async () => {
-    const url = location.origin + '/mcp'
+    const url = mcpUrl.href
     try {
       await navigator.clipboard.writeText(url)
       copyMcpBtn.textContent = '已复制'
@@ -780,7 +783,7 @@ document.querySelector('form').onsubmit = async (e) => {
   const key = $('key').value || undefined
   $('key').value = ''
   try {
-    const res = await fetch('/api/chat', {
+    const res = await fetch(appUrl('api/chat'), {
       method: 'POST',
       signal: session.signal,
       headers: { 'Content-Type': 'application/json' },

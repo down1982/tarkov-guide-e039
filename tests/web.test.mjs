@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { createHandler } from '../packages/mcp-web/src/worker.mjs'
+import { createNodeServer } from '../packages/mcp-web/src/node-server.mjs'
 import { chat } from '../packages/mcp-web/src/chat/index.mjs'
 import { snapshot } from '../packages/shared/snapshot.mjs'
 import context from '../packages/shared/context.js'
@@ -273,4 +277,75 @@ test('TarkovTracker read-only progress filters MCP & API per-request without pol
     params: { name: 'search_items', arguments: { mode: 'pve', usage: 'collector', fir_only: true } },
   })
   assert.equal((await mcpPlain.json()).result.structuredContent.total, 44)
+})
+
+test('node self-host server supports subpath reverse proxy, base href injection, origin check and MCP', async () => {
+  const distDir = mkdtempSync(path.join(tmpdir(), 'e039-dist-'))
+  mkdirSync(path.join(distDir, 'db'), { recursive: true })
+  writeFileSync(path.join(distDir, 'index.html'), readFileSync('packages/mcp-web/web/index.html', 'utf8'))
+  writeFileSync(
+    path.join(distDir, 'llms.txt'),
+    readFileSync('data/llms.txt', 'utf8').replaceAll(
+      'https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/',
+      '/data/'
+    )
+  )
+  writeFileSync(path.join(distDir, 'db', 'pve.json'), JSON.stringify(db))
+  const server = createNodeServer({ distDir, basePath: '/tarkov-guide' })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  const base = 'http://127.0.0.1:' + port
+  try {
+    // Direct localhost access does not inject subpath <base>
+    const directHtml = await (await fetch(base + '/')).text()
+    assert(!directHtml.includes('<base href="/tarkov-guide/"'))
+
+    // Proxied Tailscale access (prefix stripped by proxy, forwarded host present) injects <base> & rewrites llms.txt
+    const proxiedRes = await fetch(base + '/', {
+      headers: {
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-Host': 'mac-studio.tail.ts.net',
+      },
+    })
+    assert.equal(proxiedRes.status, 200)
+    assert.match(await proxiedRes.text(), /<base href="\/tarkov-guide\/" \/>/)
+
+    const llms = await (
+      await fetch(base + '/tarkov-guide/llms.txt', {
+        headers: { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'mac-studio.tail.ts.net' },
+      })
+    ).text()
+    assert.match(llms, /\/tarkov-guide\/data\/generated\/tasks\.json/)
+    assert.match(llms, /\/tarkov-guide\/mcp/)
+
+    // Same-origin proxied POST passes; cross-origin POST is rejected with 403
+    const mcpOk = await fetch(base + '/tarkov-guide/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-Host': 'mac-studio.tail.ts.net',
+        Origin: 'https://mac-studio.tail.ts.net',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+    assert.equal(mcpOk.status, 200)
+    assert.equal((await mcpOk.json()).result.tools.length, 8)
+
+    const mcpEvil = await fetch(base + '/tarkov-guide/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-Host': 'mac-studio.tail.ts.net',
+        Origin: 'https://evil.example',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
+    })
+    assert.equal(mcpEvil.status, 403)
+    assert.equal((await fetch(base + '/healthz')).status, 200)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+    rmSync(distDir, { recursive: true, force: true })
+  }
 })
