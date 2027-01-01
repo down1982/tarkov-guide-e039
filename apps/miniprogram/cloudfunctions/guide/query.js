@@ -334,6 +334,155 @@ function planRoute(db, args = {}) {
   }
 }
 
+function evaluateModifiers(db, args = {}) {
+  const season = db.season
+  if (!season) return { error: '赛季词条数据未就绪' }
+  const personal = season.personal || []
+  const globals = season.global || []
+  const byId = new Map(personal.map((p) => [p.id, p]))
+  const filterType = args.filter_type || 'all'
+  const terms = (args.query || '').trim().split(/\s+/).map(normalize).filter(Boolean)
+  const matchesQuery = (row) => {
+    if (!terms.length) return true
+    const hay = normalize([row.name, row.en, row.description, row.id].filter(Boolean).join(' '))
+    return terms.every((t) => hay.includes(t))
+  }
+
+  const pairCount = new Set()
+  for (const p of personal) {
+    for (const ex of p.exclusive || []) pairCount.add([p.id, ex].sort().join('|'))
+  }
+
+  const filteredGlobal = filterType === 'all' || filterType === 'global' ? globals.filter(matchesQuery) : []
+  const filteredPersonal =
+    filterType === 'global'
+      ? []
+      : personal
+          .filter((p) => (filterType === 'all' || p.type === filterType) && matchesQuery(p))
+          .map((p) => ({
+            ...p,
+            exclusiveNames: (p.exclusive || []).map((id) => byId.get(id)?.name).filter(Boolean),
+          }))
+
+  const out = {
+    season: { id: season.id, name: season.name, en: season.en, start: season.start, end: season.end },
+    summary: {
+      global: globals.length,
+      personal: personal.length,
+      positive: personal.filter((p) => p.type === 'positive').length,
+      negative: personal.filter((p) => p.type === 'negative').length,
+      conflictPairs: pairCount.size,
+    },
+    global: filteredGlobal,
+    personal: filteredPersonal,
+  }
+
+  if (Array.isArray(args.selected)) {
+    const pickedMap = new Map()
+    const unresolved = []
+    for (const rawKey of args.selected.slice(0, 25)) {
+      const k = normalize(rawKey)
+      if (!k) continue
+      const exact = personal.find((p) => [p.id, p.name, p.en].some((s) => normalize(s) === k))
+      const hit = exact || personal.find((p) => normalize(p.name + ' ' + p.en).includes(k))
+      if (!hit) {
+        unresolved.push(rawKey)
+        continue
+      }
+      pickedMap.set(hit.id, hit)
+    }
+    const selectedList = [...pickedMap.values()]
+    let spent = 0
+    let gained = 0
+    for (const p of selectedList) {
+      if (p.points < 0) spent += -p.points
+      else gained += p.points
+    }
+    const balance = gained - spent
+    const conflictSeen = new Set()
+    const conflicts = []
+    const blockedBy = {}
+    for (const p of selectedList) {
+      for (const exId of p.exclusive || []) {
+        if (!blockedBy[exId]) blockedBy[exId] = []
+        if (!blockedBy[exId].includes(p.name)) blockedBy[exId].push(p.name)
+        if (pickedMap.has(exId)) {
+          const pairKey = [p.id, exId].sort().join('|')
+          if (!conflictSeen.has(pairKey)) {
+            conflictSeen.add(pairKey)
+            const other = pickedMap.get(exId)
+            conflicts.push({
+              a: { id: p.id, name: p.name },
+              b: { id: other.id, name: other.name },
+            })
+          }
+        }
+      }
+    }
+    const blockedIds = Object.keys(blockedBy)
+      .filter((id) => !pickedMap.has(id))
+      .sort()
+    out.validation = {
+      valid: balance >= 0 && conflicts.length === 0 && unresolved.length === 0,
+      balance,
+      spent,
+      gained,
+      selected: selectedList.map(({ id, name, en, type, points }) => ({ id, name, en, type, points })),
+      conflicts,
+      blockedIds,
+      blockedBy,
+      unresolved,
+    }
+  }
+  return out
+}
+
+function randomizeModifiers(db, rng = Math.random) {
+  const personal = db.season?.personal || []
+  if (!personal.length) return []
+  const shuffle = (arr) => {
+    const copy = arr.slice()
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1))
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+    }
+    return copy
+  }
+  const positives = shuffle(personal.filter((p) => p.type === 'positive'))
+  const negatives = shuffle(personal.filter((p) => p.type === 'negative'))
+  const chosen = new Set()
+  const blocked = new Set()
+  let balance = 0
+  const pick = (p) => {
+    if (chosen.has(p.id) || blocked.has(p.id)) return false
+    chosen.add(p.id)
+    for (const ex of p.exclusive || []) blocked.add(ex)
+    balance += p.points
+    return true
+  }
+  const posTarget = 2 + Math.floor(rng() * 3)
+  for (const p of positives) {
+    if (chosen.size >= posTarget) break
+    if (-p.points <= 8) pick(p)
+  }
+  for (const n of negatives) {
+    if (balance >= 0) break
+    pick(n)
+  }
+  if (balance < 0) {
+    // Fallback: drop highest-cost positive perks until balance >= 0.
+    const posChosen = personal
+      .filter((p) => chosen.has(p.id) && p.type === 'positive')
+      .sort((a, b) => a.points - b.points)
+    for (const p of posChosen) {
+      if (balance >= 0) break
+      chosen.delete(p.id)
+      balance -= p.points
+    }
+  }
+  return [...chosen]
+}
+
 function query(db, name, args = {}) {
   switch (name) {
     case 'get_meta_manifest':
@@ -359,9 +508,21 @@ function query(db, name, args = {}) {
       return page(search(db, 'guides', args), args)
     case 'plan_map_route':
       return planRoute(db, args)
+    case 'get_s2_modifiers':
+      return evaluateModifiers(db, args)
     default:
       throw Error('Unknown tool')
   }
 }
 
-module.exports = { modes, normalize, query, search, detail, keepAdvice, planRoute }
+module.exports = {
+  modes,
+  normalize,
+  query,
+  search,
+  detail,
+  keepAdvice,
+  planRoute,
+  evaluateModifiers,
+  randomizeModifiers,
+}

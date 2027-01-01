@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, rename } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { normalize } from './normalize.mjs'
+import { normalize, normalizeSeason } from './normalize.mjs'
 import { validate, readGuides, buildLinks } from './validate.mjs'
 
 process.chdir(fileURLToPath(new URL('../../', import.meta.url)))
@@ -36,6 +36,7 @@ const guides = await readGuides()
 const files = { tasks: {}, hideout: {}, items: {}, 'search-index': {}, guides }
 const stats = {}
 const permanent = new Set()
+let seasonModifiers = null
 for (const mode of modes) {
   const raw = {}
   for (const kind of ['tasks', 'traders', 'items', 'hideout', 'maps']) {
@@ -45,6 +46,14 @@ for (const mode of modes) {
         raw[k] = await load(mode, k)
       })
     )
+  }
+  if (mode === 'pvps') {
+    const [seasonRaw, seasonZh, seasonEn] = await Promise.all([
+      load('pvps', 'season'),
+      load('pvps', 'season_zh'),
+      load('pvps', 'season_en'),
+    ])
+    seasonModifiers = normalizeSeason(seasonRaw, seasonZh, seasonEn)
   }
   if (mode !== 'pvps') for (const id of Object.keys(raw.tasks.tasks)) permanent.add(id)
   const { tasks, items, hideout, index } = normalize(mode, raw, permanent)
@@ -62,6 +71,11 @@ for (const mode of modes) {
   }
   console.log(mode, stats[mode])
 }
+files['season-modifiers'] = seasonModifiers
+const conflictPairs = new Set()
+for (const p of seasonModifiers.personal) {
+  for (const ex of p.exclusive) conflictPairs.add([p.id, ex].sort().join('|'))
+}
 const digest = (data) => createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16)
 const manifest = {
   project: 'tarkov-guide-e039',
@@ -71,6 +85,15 @@ const manifest = {
   source: base,
   sources,
   modes: stats,
+  season: {
+    id: seasonModifiers.id,
+    name: seasonModifiers.name,
+    global: seasonModifiers.global.length,
+    personal: seasonModifiers.personal.length,
+    positive: seasonModifiers.personal.filter((p) => p.type === 'positive').length,
+    negative: seasonModifiers.personal.filter((p) => p.type === 'negative').length,
+    conflictPairs: conflictPairs.size,
+  },
   guides: guides.map(({ sections, ...g }) => ({ ...g, versionHash: digest({ sections, ...g }) })),
 }
 const version = digest({ files, manifest })

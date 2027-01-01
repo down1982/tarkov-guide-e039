@@ -4,6 +4,7 @@ export function snapshot(mode) {
   return {
     manifest: read('manifest'),
     guides: read('guides'),
+    season: read('season-modifiers'),
     index: read('search-index')[mode],
     tasks: read('tasks')[mode],
     items: read('items')[mode],

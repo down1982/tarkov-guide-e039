@@ -10,6 +10,7 @@ const worker = await unstable_dev('packages/mcp-web/src/worker.mjs', {
   ip: '127.0.0.1',
   port: 0,
   local: true,
+  persist: false,
   experimental: { disableExperimentalWarning: true },
 })
 const base = 'http://127.0.0.1:' + worker.port
@@ -17,7 +18,7 @@ const client = new Client({ name: 'e039-smoke', version: '1.0' })
 let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
-  assert.equal((await client.listTools()).tools.length, 7)
+  assert.equal((await client.listTools()).tools.length, 8)
   for (const [name, args, check] of [
     ['get_meta_manifest', {}, (r) => r.uuid.startsWith('e039')],
     ['search_tasks', { mode: 'pvps', season_only: true, query: 'UNTAR' }, (r) => r.total >= 1],
@@ -37,6 +38,11 @@ try {
       'plan_map_route',
       { mode: 'pve', map: '海关', max_level: 15 },
       (r) => r.routes[0]?.map === '海关' && r.routes[0].taskCount > 0,
+    ],
+    [
+      'get_s2_modifiers',
+      { selected: ['Kappa 协议', '强化安全箱'] },
+      (r) => r.summary.personal === 56 && r.validation.conflicts.length === 1 && r.validation.balance === -10,
     ],
   ]) {
     const response = await client.callTool({ name, arguments: args })
@@ -97,6 +103,15 @@ try {
     await page.click('[data-tab=guides]')
     await page.fill('#q', 'UNTAR')
     await page.getByText('过检查点与交战规则', { exact: true }).waitFor()
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('[data-tab=modifiers]')
+    await page.fill('#modQ', 'Kappa 协议')
+    await page.click('.mod-card[data-mod-id]')
+    assert.match(await page.innerText('#modBalance'), /-8/)
+    await page.fill('#modQ', '')
+    await page.click('#modRandom')
+    assert.match(await page.innerText('#modStatus'), /配点合法/)
+    await page.screenshot({ path: '.cache/mod-' + width + '.png', fullPage: true })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.click('[data-tab=chat]')
     await page.waitForSelector('#question')

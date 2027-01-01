@@ -56,6 +56,7 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 |get_hideout_requirements|`{"station":"工作台","level":2}` 的升级材料|
 |search_guides|`{"tag":"末路"}` 或 `{"tag":"UNTAR"}` 的机制规则|
 |plan_map_route|`{"mode":"pve","map":"海关","max_level":15}` 的单图任务串联、必带钥匙与标记道具|
+|get_s2_modifiers|`{"selected":["Kappa 协议","强化安全箱"]}` 的点数余额（-10）与 1 组互斥冲突检测|
 
 ## 3　EdgeOne Pages / Makers
 

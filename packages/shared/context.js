@@ -87,6 +87,34 @@ function retrieve(db, question) {
           .join('\n')
       ranked.push({ title: row.title || row.name, score, body: clip(body, 1200) })
     }
+  if (db.season) {
+    const byId = new Map((db.season.personal || []).map((p) => [p.id, p]))
+    for (const p of db.season.global || []) {
+      const score = Math.max(0, ...[p.name, p.en].filter(Boolean).map(relevance))
+      if (!score) continue
+      ranked.push({
+        title: '赛季 2 全局词条 · ' + p.name,
+        score: score + 2,
+        body: clip((p.en ? p.en + ' ' : '') + p.description, 800),
+      })
+    }
+    for (const p of db.season.personal || []) {
+      const score = Math.max(0, ...[p.name, p.en].filter(Boolean).map(relevance))
+      if (!score) continue
+      const exNames = (p.exclusive || []).map((id) => byId.get(id)?.name).filter(Boolean)
+      const pt = (p.points > 0 ? '+' : '') + p.points + '点'
+      const body = [
+        p.type === 'positive' ? '正面词条' : '负面词条',
+        pt,
+        p.en || '',
+        p.description,
+        exNames.length ? '互斥词条：' + exNames.join('、') : '无互斥词条',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      ranked.push({ title: '赛季 2 个人词条 · ' + p.name, score: score + 2, body: clip(body, 800) })
+    }
+  }
   return ranked.sort((a, b) => b.score - a.score).slice(0, 4)
 }
 function prompt(db, question, mode) {

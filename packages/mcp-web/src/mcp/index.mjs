@@ -61,6 +61,15 @@ const tools = [
     season_only: boolean,
     limit: { type: 'integer', minimum: 1, maximum: 30 },
   }),
+  tool(
+    'get_s2_modifiers',
+    '查询 1.4.0 赛季 2（UNTAR Control）全局与个人词条，并校验所选组合点数余额（>=0）与 47 对互斥冲突',
+    {
+      filter_type: { type: 'string', enum: ['all', 'global', 'positive', 'negative'] },
+      query: string,
+      selected: { type: 'array', items: string, maxItems: 25 },
+    }
+  ),
 ]
 function valid(schema, args) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false
@@ -96,7 +105,7 @@ export async function rpc(body, version, load) {
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.1.0', title: 'Tarkov Guide e039' },
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.2.0', title: 'Tarkov Guide e039' },
         instructions: '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式。',
       },
     })

@@ -40,11 +40,11 @@ export function buildLinks(m) {
     '',
     '> EFT ' +
       m.gameVersion +
-      ' 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议及多任务按图路线聚合。',
+      ' 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议、多任务按图路线聚合及赛季 2 词条互斥校验。',
     '',
     '## 数据集',
     '',
-    ...['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides'].map(
+    ...['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides', 'season-modifiers'].map(
       (n) => '- [' + n + '](' + root + 'generated/' + n + '.json)'
     ),
     '- [aliases_zh](' + root + 'aliases_zh.json)',
@@ -56,7 +56,7 @@ export function buildLinks(m) {
     '## Remote MCP（公开只读）',
     '',
     '- 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）',
-    '- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`',
+    '- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`',
     '',
   ].join('\n')
 }
@@ -64,6 +64,29 @@ export function buildLinks(m) {
 export function validate(data) {
   const { manifest, guides } = data
   assert(guides.length >= 5)
+  const season = data['season-modifiers']
+  assert(season && Array.isArray(season.global) && Array.isArray(season.personal), 'Missing season modifiers')
+  assert(season.global.length >= 6 && season.personal.length >= 50, 'Season modifiers incomplete')
+  const perkMap = new Map(season.personal.map((p) => [p.id, p]))
+  assert.equal(perkMap.size, season.personal.length, 'Duplicate personal modifier IDs')
+  const pairs = new Set()
+  for (const p of season.personal) {
+    assert(p.name && p.description && Number.isInteger(p.points) && p.points !== 0, 'Invalid perk ' + p.id)
+    assert.equal(p.type, p.points < 0 ? 'positive' : 'negative', 'Perk type mismatch ' + p.id)
+    for (const ex of p.exclusive) {
+      assert(perkMap.has(ex) && ex !== p.id, 'Invalid exclusive reference ' + p.id + ' -> ' + ex)
+      assert(perkMap.get(ex).exclusive.includes(p.id), 'Asymmetric exclusive edge ' + p.id + ' <-> ' + ex)
+      pairs.add([p.id, ex].sort().join('|'))
+    }
+  }
+  const kappaPerk = season.personal.find((p) => /kappa protocol/i.test(p.en))
+  assert(kappaPerk && kappaPerk.points === -8, 'Review S2 Kappa Protocol perk points against new data')
+  if (manifest.season) {
+    assert.equal(manifest.season.global, season.global.length)
+    assert.equal(manifest.season.personal, season.personal.length)
+    assert.equal(manifest.season.conflictPairs, pairs.size)
+  }
+
   for (const mode of ['pve', 'pvp', 'pvps']) {
     const tasks = data.tasks[mode],
       items = data.items[mode],

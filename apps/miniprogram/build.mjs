@@ -8,7 +8,7 @@ mkdirSync(local, { recursive: true })
 for (const name of ['guide', 'syncData']) mkdirSync(cloud + name, { recursive: true })
 // Identical records across modes are stored once. Mode-specific flea prices are stored separately
 // so shared item metadata and usage lists stay deduplicated under the 2 MiB mini-program limit.
-const { manifest, guides } = snapshot('pve')
+const { manifest, guides, season } = snapshot('pve')
 const pools = { tasks: [], items: [], hideout: [], index: [] }
 const refs = {}
 for (const mode of Object.keys(manifest.modes)) {
@@ -40,10 +40,10 @@ for (const mode of Object.keys(manifest.modes)) {
 for (const k of Object.keys(pools)) pools[k] = pools[k].map((s) => JSON.parse(s))
 const source =
   'const pack=' +
-  JSON.stringify({ manifest, guides, pools, refs }) +
+  JSON.stringify({ manifest, guides, season, pools, refs }) +
   '\n' +
   `module.exports=function snapshot(mode) {
-  const db={manifest:pack.manifest,guides:pack.guides}
+  const db={manifest:pack.manifest,guides:pack.guides,season:pack.season}
   const ref=pack.refs[mode]
   for(const k of ['tasks','hideout']) db[k]=ref[k].map(i=>pack.pools[k][i])
   db.items=ref.items.map((i,idx)=>Object.assign({},pack.pools.items[i],{flea:ref.flea[idx]}))

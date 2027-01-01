@@ -1,4 +1,11 @@
-const { search, detail, keepAdvice, planRoute } = require('../../shared/query')
+const {
+  search,
+  detail,
+  keepAdvice,
+  planRoute,
+  evaluateModifiers,
+  randomizeModifiers,
+} = require('../../shared/query')
 const $ = (id) => document.getElementById(id)
 
 let mode = 'pve',
@@ -7,6 +14,7 @@ let mode = 'pve',
   rows,
   current,
   chatSession
+const selectedModifiers = new Set()
 
 const labels = {
   tasks: '任务、地图、商人或黑话（如 3x4 / 俄商 / 末路）',
@@ -399,9 +407,124 @@ function more(start) {
   }
 }
 
+function renderModifiers() {
+  if (!db?.season) return
+  const body = $('modBody')
+  body.replaceChildren()
+  const filterType = $('modType').value || 'all'
+  const res = evaluateModifiers(db, {
+    filter_type: filterType,
+    query: $('modQ').value,
+    selected: [...selectedModifiers],
+  })
+  const v = res.validation
+  $('modSeasonName').textContent = (res.season.name || 'UNTAR CONTROL') + ' · 47 组互斥校验'
+  const bal = $('modBalance')
+  bal.textContent = '点数余额 ' + (v.balance > 0 ? '+' + v.balance : v.balance)
+  bal.className = 'mod-balance ' + (v.balance >= 0 ? 'is-ok' : 'is-bad')
+  $('modStats').textContent =
+    '消耗 -' + v.spent + ' · 补偿 +' + v.gained + ' · 已选 ' + v.selected.length + ' 项'
+  const st = $('modStatus')
+  if (v.conflicts.length) {
+    st.textContent = '存在 ' + v.conflicts.length + ' 组冲突'
+    st.className = 'badge badge-rose'
+  } else if (v.balance < 0) {
+    st.textContent = '还差 +' + -v.balance + ' 点'
+    st.className = 'badge badge-rose'
+  } else {
+    st.textContent = '配点合法'
+    st.className = 'badge badge-fir'
+  }
+
+  if (v.selected.length) {
+    const pickedSec = add(body, 'section', '', 'mod-group')
+    const head = add(pickedSec, 'div', '', 'mod-group-head')
+    add(head, 'h2', '当前已选组合')
+    add(head, 'span', v.selected.length + ' 项', 'badge badge-count')
+    const chipRow = add(pickedSec, 'div', '', 'chip-list')
+    for (const p of v.selected) {
+      const btn = add(chipRow, 'button', p.name + ' (' + (p.points > 0 ? '+' : '') + p.points + ') ×', 'link')
+      btn.type = 'button'
+      btn.onclick = () => {
+        selectedModifiers.delete(p.id)
+        renderModifiers()
+      }
+    }
+  }
+
+  if (res.personal.length) {
+    const sec = add(body, 'section', '', 'mod-group')
+    const head = add(sec, 'div', '', 'mod-group-head')
+    add(head, 'h2', '个人词条（点击勾选 / 取消，互斥项自动锁定）')
+    add(head, 'span', res.personal.length + ' 项', 'badge')
+    const grid = add(sec, 'div', '', 'mod-grid')
+    for (const p of res.personal) {
+      const isSelected = selectedModifiers.has(p.id)
+      const blockers = v.blockedBy[p.id] || []
+      const isBlocked = !isSelected && blockers.length > 0
+      const card = add(
+        grid,
+        'button',
+        '',
+        'mod-card' + (isSelected ? ' is-selected' : '') + (isBlocked ? ' is-blocked' : '')
+      )
+      card.type = 'button'
+      card.dataset.modId = p.id
+      card.setAttribute('aria-pressed', String(isSelected))
+      card.disabled = isBlocked
+
+      const top = add(card, 'div', '', 'mod-card-top')
+      const titleWrap = add(top, 'div', '', 'mod-card-names')
+      add(titleWrap, 'span', p.name, 'mod-card-title')
+      if (p.en) add(titleWrap, 'span', p.en, 'mod-card-en')
+      add(
+        top,
+        'span',
+        (p.points > 0 ? '+' : '') + p.points,
+        'badge ' + (p.type === 'positive' ? 'badge-count' : 'badge-fir')
+      )
+      add(card, 'p', p.description, 'mod-card-desc')
+      if (isBlocked) {
+        add(card, 'div', '已互斥：与 ' + blockers.join('、') + ' 冲突', 'mod-card-conflict')
+      } else if (p.exclusiveNames?.length) {
+        add(card, 'div', '互斥：' + p.exclusiveNames.join('、'), 'mod-card-excl')
+      }
+      card.onclick = () => {
+        if (selectedModifiers.has(p.id)) selectedModifiers.delete(p.id)
+        else if (!isBlocked) selectedModifiers.add(p.id)
+        renderModifiers()
+      }
+    }
+  }
+
+  if (res.global.length) {
+    const sec = add(body, 'section', '', 'mod-group')
+    const head = add(sec, 'div', '', 'mod-group-head')
+    add(head, 'h2', '全局生效词条（全员默认开启，不占点数）')
+    add(head, 'span', res.global.length + ' 项', 'badge badge-season')
+    const grid = add(sec, 'div', '', 'mod-grid')
+    for (const g of res.global) {
+      const card = add(grid, 'div', '', 'mod-card is-global')
+      const top = add(card, 'div', '', 'mod-card-top')
+      const titleWrap = add(top, 'div', '', 'mod-card-names')
+      add(titleWrap, 'span', g.name, 'mod-card-title')
+      if (g.en) add(titleWrap, 'span', g.en, 'mod-card-en')
+      add(top, 'span', '全局', 'badge badge-season')
+      add(card, 'p', g.description, 'mod-card-desc')
+    }
+  }
+
+  if (!res.global.length && !res.personal.length) {
+    const empty = add(body, 'div', '', 'detail-empty')
+    add(empty, 'div', '未找到匹配的词条')
+    add(empty, 'small', '换个中英文关键词或切换分类试试')
+  }
+}
+
 function render() {
   $('chat').hidden = tab !== 'chat'
-  $('lookup').hidden = tab === 'chat'
+  $('modifiers').hidden = tab !== 'modifiers'
+  $('lookup').hidden = tab === 'chat' || tab === 'modifiers'
   $('map').hidden = tab !== 'tasks'
   $('trader').hidden = tab !== 'tasks'
   $('kappaLabel').hidden = tab !== 'tasks'
@@ -409,6 +532,10 @@ function render() {
   $('routeBtn').hidden = tab !== 'tasks' || !$('map').value
   $('firLabel').hidden = $('usage').hidden = tab !== 'items'
 
+  if (tab === 'modifiers') {
+    renderModifiers()
+    return
+  }
   if (tab === 'chat' || !db) return
   $('q').placeholder = '搜索' + labels[tab] + '…'
   rows = search(db, tab, {
@@ -479,6 +606,17 @@ for (const b of document.querySelectorAll('[data-tab]'))
 
 for (const id of ['q', 'map', 'trader', 'usage', 'fir', 'kappa', 'season']) $(id).oninput = render
 $('routeBtn').onclick = showRouteSummary
+for (const id of ['modQ', 'modType']) $(id).oninput = renderModifiers
+$('modClear').onclick = () => {
+  selectedModifiers.clear()
+  renderModifiers()
+}
+$('modRandom').onclick = () => {
+  if (!db) return
+  selectedModifiers.clear()
+  for (const id of randomizeModifiers(db)) selectedModifiers.add(id)
+  renderModifiers()
+}
 
 for (const chip of document.querySelectorAll('[data-sample]')) {
   chip.onclick = () => {

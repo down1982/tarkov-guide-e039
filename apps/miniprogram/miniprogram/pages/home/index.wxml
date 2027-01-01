@@ -36,7 +36,7 @@
     data-field="query"
     bindinput="input"
     value="{{query}}"
-    placeholder="搜任务、物品、地图或黑话（如 显卡/大灯/末路/3x4）"
+    placeholder="{{tab===4?'搜 1.4 赛季词条（如 Kappa / 保险 / 安全箱 / 大力士）':'搜任务、物品、地图或黑话（如 显卡/大灯/末路/3x4）'}}"
     maxlength="120"
   />
 
@@ -67,21 +67,66 @@
     </view>
   </view>
 
-  <view class="bar meta-bar">
-    <text class="dim">{{total}} 条记录 · 数据源 tarkov.dev</text>
-    <view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view>
-  </view>
-
-  <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
-    <view class="card-main">
-      <view class="title">{{item.name}}</view>
-      <text class="muted">{{item.meta}}</text>
-      <view class="badge-row" wx:if="{{item.tag}}">
-        <text class="badge {{item.tagTone}}">{{item.tag}}</text>
+  <block wx:if="{{tab===4}}">
+    <view class="card">
+      <view class="bar" style="margin: 0 0 12rpx">
+        <text class="{{modBalance>=0?'balance-ok':'balance-bad'}}">点数余额 {{modBalanceText}}</text>
+        <text class="badge {{modValid?'badge-green':'badge-rose'}}">{{modStatus}}</text>
+      </view>
+      <view class="muted">消耗 -{{modSpent}} · 补偿 +{{modGained}} · 已选 {{modSelectedCount}} 项 · 47 对互斥实时校验</view>
+      <view class="row" style="margin-top: 16rpx">
+        <picker range="{{modTypes}}" value="{{modTypeIndex}}" data-field="modTypeIndex" bindchange="input">
+          <view class="chip">{{modTypes[modTypeIndex]}} ▾</view>
+        </picker>
+        <view class="chip chip-accent" bindtap="randomMod">合法随机</view>
+        <view class="chip" bindtap="clearMod">清空</view>
       </view>
     </view>
-    <text class="card-arrow">›</text>
-  </view>
 
-  <view wx:if="{{!total}}" class="card empty-card">没有匹配结果，试试换个黑话或取消筛选。</view>
+    <view
+      wx:for="{{modPersonals}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="toggleMod"
+      class="card {{item.selected?'card-selected':''}} {{item.blocked?'card-blocked':''}}"
+    >
+      <view class="bar" style="margin: 0 0 6rpx">
+        <view class="title">{{item.name}}</view>
+        <text class="badge {{item.type==='positive'?'badge-gold':'badge-green'}}">{{item.pointsText}}</text>
+      </view>
+      <text class="muted">{{item.description}}</text>
+      <view wx:if="{{item.blocked}}" class="conflict-text">已互斥：与 {{item.blockedText}} 冲突</view>
+      <view wx:elif="{{item.exclText}}" class="excl-text">互斥：{{item.exclText}}</view>
+    </view>
+
+    <view wx:for="{{modGlobals}}" wx:key="id" class="card">
+      <view class="bar" style="margin: 0 0 6rpx">
+        <view class="title">{{item.name}}</view>
+        <text class="badge badge-indigo">全局生效</text>
+      </view>
+      <text class="muted">{{item.description}}</text>
+    </view>
+
+    <view wx:if="{{!modGlobals.length && !modPersonals.length}}" class="card empty-card">没有匹配的词条。</view>
+  </block>
+
+  <block wx:else>
+    <view class="bar meta-bar">
+      <text class="dim">{{total}} 条记录 · 数据源 tarkov.dev</text>
+      <view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view>
+    </view>
+
+    <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
+      <view class="card-main">
+        <view class="title">{{item.name}}</view>
+        <text class="muted">{{item.meta}}</text>
+        <view class="badge-row" wx:if="{{item.tag}}">
+          <text class="badge {{item.tagTone}}">{{item.tag}}</text>
+        </view>
+      </view>
+      <text class="card-arrow">›</text>
+    </view>
+
+    <view wx:if="{{!total}}" class="card empty-card">没有匹配结果，试试换个黑话或取消筛选。</view>
+  </block>
 </view>

@@ -8,6 +8,7 @@ const tools = [
   'get_hideout_requirements',
   'search_guides',
   'plan_map_route',
+  'get_s2_modifiers',
 ]
 
 function createGuide(cloud, env) {
@@ -41,13 +42,19 @@ function createGuide(cloud, env) {
       }
       const { db } = cache.get(mode)
       if (action === 'search') {
-        if (!tools.includes(event.tool) || typeof event.query !== 'string' || event.query.length > 120)
+        if (
+          !tools.includes(event.tool) ||
+          (event.query !== undefined && (typeof event.query !== 'string' || event.query.length > 120))
+        )
           return { error: '查询无效' }
+        const q = typeof event.query === 'string' ? event.query : ''
         return query(db, event.tool, {
-          query: event.query,
-          map: event.map || (event.tool === 'plan_map_route' ? event.query : undefined),
-          station: event.query,
-          task_id_or_name: event.query,
+          query: q,
+          map: event.map || (event.tool === 'plan_map_route' ? q : undefined),
+          filter_type: event.filter_type,
+          selected: Array.isArray(event.selected) ? event.selected.slice(0, 25) : undefined,
+          station: q,
+          task_id_or_name: q,
           fir_only: event.fir_only === true,
           kappa_only: event.kappa_only === true,
           limit: 10,

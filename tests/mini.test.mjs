@@ -86,6 +86,18 @@ test('native WXML/WXSS compilation, home, detail and disabled QA rendering', asy
     assert(detail.data.sections.length > 0)
     if (kind === 'items') assert.match(view('detail', detail.data), /留卖建议/)
   }
+  change('tab', 4)
+  assert.equal(home.data.modGlobals.length, 6)
+  assert.equal(home.data.modPersonals.length, 56)
+  const kappaPerk = home.data.modPersonals.find((p) => p.name === 'Kappa 协议')
+  home.toggleMod({ currentTarget: { dataset: { id: kappaPerk.id } } })
+  assert.equal(home.data.modBalance, -8)
+  assert.equal(home.data.modValid, false)
+  assert.match(view('home', home.data), /已互斥/)
+  home.randomMod()
+  assert.equal(home.data.modValid, true)
+  home.clearMod()
+  assert.equal(home.data.modSelected.length, 0)
   const qa = page('qa')
   qa.onLoad({ mode: 'pve' })
   assert.match(view('qa', qa.data), /问答未开放/)
@@ -187,6 +199,11 @@ test('release uploads, incremental card cache, source validation and AI identity
   assert.equal(
     (await guide({ action: 'search', query: '海关', tool: 'plan_map_route' })).routes[0].map,
     '海关'
+  )
+  assert.equal(
+    (await guide({ action: 'search', query: 'Kappa', tool: 'get_s2_modifiers', selected: ['Kappa 协议'] }))
+      .validation.balance,
+    -8
   )
   const store = mini('store')
   store.load('pve')

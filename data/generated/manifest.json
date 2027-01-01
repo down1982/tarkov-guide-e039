@@ -35,6 +35,15 @@
       "hideout": 27
     }
   },
+  "season": {
+    "id": "6ae4930d8814ccf1cd045e5b",
+    "name": "UNTAR CONTROL",
+    "global": 6,
+    "personal": 56,
+    "positive": 31,
+    "negative": 25,
+    "conflictPairs": 47
+  },
   "guides": [
     {
       "id": "end-of-the-line-map",
@@ -141,6 +150,6 @@
       "versionHash": "a0045233f662e7e8"
     }
   ],
-  "version": "f2196d9fad0ab69c",
-  "syncedAt": "2027-01-01T07:38:22.514Z"
+  "version": "d152a87a23897f5c",
+  "syncedAt": "2027-01-01T08:48:11.369Z"
 }

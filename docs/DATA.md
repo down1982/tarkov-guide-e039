@@ -22,6 +22,6 @@
 |`POST /mcp`|用 Streamable HTTP 客户端初始化，再调用 tools/list 和 tools/call。GET 返回 405|
 |`POST /api/chat`|提交 JSON，例如 `{"mode":"pve","question":"收藏家需要什么条件？"}`。配置模型后以 SSE 返回来源与答案|
 
-MCP 提供 get_meta_manifest、search_tasks、get_task_detail、search_items、get_hideout_requirements、search_guides 和 plan_map_route 共 7 个只读工具。模式默认 pve，省略 search_guides 的 mode 可查全部攻略。分页使用 offset 和 limit，每页默认 20 条，最多 50 条（plan_map_route 最多聚合 30 个任务）。按 `{"usage":"collector","fir_only":true,"limit":50}` 查询 search_items 可核对全部 FIR 收藏品与模式留卖建议。
+MCP 提供 get_meta_manifest、search_tasks、get_task_detail、search_items、get_hideout_requirements、search_guides、plan_map_route 和 get_s2_modifiers 共 8 个只读工具。模式默认 pve，省略 search_guides 的 mode 可查全部攻略。分页使用 offset 和 limit，每页默认 20 条，最多 50 条（plan_map_route 最多聚合 30 个任务，get_s2_modifiers 最多校验 25 项已选词条）。按 `{"usage":"collector","fir_only":true,"limit":50}` 查询 search_items 可核对全部 FIR 收藏品与模式留卖建议。
 
 问答服务使用 packages/mcp-web/.env.example 作为本地 .dev.vars 模板。LLM_BASE_URL 应为可信 HTTPS 地址，服务端追加 /chat/completions，LLM_MODEL 固定模型，LLM_API_KEY 为服务端密钥。BYOK 可通过请求的 key 字段覆盖当次密钥。禁止记录请求体和鉴权字段。未配置模型时，问答返回 503，MCP 与公开数据仍可使用。Workers 绑定限流为每 IP 每 60 秒 6 次，EdgeOne 的实例内计数需配合平台侧限流规则。

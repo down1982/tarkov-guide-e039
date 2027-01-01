@@ -1,6 +1,6 @@
 # Tarkov Guide e039
 
-> EFT 1.4 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议及多任务按图路线聚合。
+> EFT 1.4 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议、多任务按图路线聚合及赛季 2 词条互斥校验。
 
 ## 数据集
 
@@ -10,6 +10,7 @@
 - [hideout](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/hideout.json)
 - [search-index](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/search-index.json)
 - [guides](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/guides.json)
+- [season-modifiers](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/season-modifiers.json)
 - [aliases_zh](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/aliases_zh.json)
 
 ## 攻略
@@ -23,4 +24,4 @@
 ## Remote MCP（公开只读）
 
 - 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）
-- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`
+- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`

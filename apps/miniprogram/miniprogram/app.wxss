@@ -285,6 +285,45 @@ switch {
   color: #818cf8;
 }
 
+.badge-rose {
+  background: #2b181c;
+  border-color: #6b2c35;
+  color: #f87171;
+}
+
+.card-selected {
+  background: #211f1b;
+  border-color: #5a4f39;
+}
+
+.card-blocked {
+  opacity: 0.48;
+}
+
+.balance-ok {
+  color: #34d399;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.balance-bad {
+  color: #f87171;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.conflict-text {
+  color: #f87171;
+  font-size: 22rpx;
+  margin-top: 8rpx;
+}
+
+.excl-text {
+  color: #6c7a8d;
+  font-size: 22rpx;
+  margin-top: 8rpx;
+}
+
 .banner {
   background: #1b1f33;
   border: 1rpx solid #373f6e;

@@ -107,7 +107,8 @@ code,
 /* Custom scrollbars (Modern Web Guidance: standard first + @supports fallback) */
 .list-pane,
 .detail-pane,
-.chat-shell {
+.chat-shell,
+.mod-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--sb-thumb) var(--sb-track);
 }
@@ -115,27 +116,31 @@ code,
 @supports not (scrollbar-color: auto) {
   .list-pane,
   .detail-pane,
-  .chat-shell {
+  .chat-shell,
+  .mod-scroll {
     scrollbar-width: auto;
   }
 
   .list-pane::-webkit-scrollbar,
   .detail-pane::-webkit-scrollbar,
-  .chat-shell::-webkit-scrollbar {
+  .chat-shell::-webkit-scrollbar,
+  .mod-scroll::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
 
   .list-pane::-webkit-scrollbar-thumb,
   .detail-pane::-webkit-scrollbar-thumb,
-  .chat-shell::-webkit-scrollbar-thumb {
+  .chat-shell::-webkit-scrollbar-thumb,
+  .mod-scroll::-webkit-scrollbar-thumb {
     background: var(--sb-thumb);
     border-radius: 999px;
   }
 
   .list-pane::-webkit-scrollbar-track,
   .detail-pane::-webkit-scrollbar-track,
-  .chat-shell::-webkit-scrollbar-track {
+  .chat-shell::-webkit-scrollbar-track,
+  .mod-scroll::-webkit-scrollbar-track {
     background: var(--sb-track);
   }
 }
@@ -777,6 +782,183 @@ code,
   border-color: rgba(129, 140, 248, 0.3);
 }
 
+.badge-rose {
+  color: var(--rose);
+  background: var(--rose-soft);
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+/* Season 2 Modifier Planner */
+.mod-shell {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.mod-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.mod-metrics,
+.mod-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mod-balance {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.mod-balance.is-ok {
+  color: var(--emerald);
+}
+
+.mod-balance.is-bad {
+  color: var(--rose);
+}
+
+.mod-stat {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.mod-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 4px;
+}
+
+.mod-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+
+.mod-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.mod-group-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-muted);
+}
+
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+
+.mod-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  padding: 13px 15px;
+  background: rgba(13, 16, 20, 0.5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease,
+    opacity 0.14s ease;
+}
+
+button.mod-card:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.mod-card.is-selected {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.mod-card.is-blocked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.mod-card.is-global {
+  cursor: default;
+}
+
+.mod-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mod-card-names {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mod-card-title {
+  font-size: 13.5px;
+  font-weight: 620;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.mod-card-en {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: 'JetBrains Mono', Consolas, monospace;
+}
+
+.mod-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+
+.mod-card-excl {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.mod-card-conflict {
+  font-size: 11.5px;
+  color: var(--rose);
+  margin-top: auto;
+  padding-top: 4px;
+}
+
 .chip-list {
   display: flex;
   flex-wrap: wrap;
@@ -1176,6 +1358,14 @@ code,
 
   .statusbar-inner {
     padding: 10px 12px;
+  }
+
+  .mod-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mod-group {
+    padding: 14px 12px;
   }
 }
 

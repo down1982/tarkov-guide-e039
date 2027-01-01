@@ -5,7 +5,7 @@ import { validate, readGuides, buildLinks } from '../packages/data-pipeline/vali
 import { supplement } from '../packages/data-pipeline/season.mjs'
 
 const data = Object.fromEntries(
-  ['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides'].map((key) => [
+  ['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides', 'season-modifiers'].map((key) => [
     key,
     JSON.parse(readFileSync('data/generated/' + key + '.json', 'utf8')),
   ])

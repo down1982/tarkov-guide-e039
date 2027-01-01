@@ -49,6 +49,7 @@
           <button type="button" data-tab="items" aria-pressed="false">留物</button>
           <button type="button" data-tab="hideout" aria-pressed="false">藏身处</button>
           <button type="button" data-tab="guides" aria-pressed="false">攻略</button>
+          <button type="button" data-tab="modifiers" aria-pressed="false">词条</button>
           <button type="button" data-tab="chat" aria-pressed="false" class="nav-tab-ai">
             <svg
               width="14"
@@ -136,6 +137,56 @@
           </aside>
           <article id="detail" class="detail-pane"></article>
         </div>
+      </section>
+
+      <section hidden id="modifiers" class="mod-shell">
+        <div class="mod-summary">
+          <div class="mod-metrics">
+            <span class="eyebrow-chip is-indigo" id="modSeasonName">UNTAR CONTROL · S2</span>
+            <span class="mod-balance" id="modBalance">点数余额 0</span>
+            <span class="mod-stat" id="modStats">消耗 0 · 补偿 0 · 已选 0</span>
+            <span class="badge" id="modStatus">可创建</span>
+          </div>
+          <div class="mod-actions">
+            <button type="button" id="modRandom" class="action-pill">合法随机</button>
+            <button type="button" id="modClear" class="link">清空</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="search-wrap">
+            <svg
+              class="search-ico"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              id="modQ"
+              aria-label="搜索赛季词条"
+              placeholder="搜索 56 项个人词条或 6 项全局词条（如 Kappa / 保险 / 安全箱 / 大力士）…"
+              maxlength="120"
+            />
+          </div>
+          <div class="filter-group">
+            <select id="modType" aria-label="词条分类">
+              <option value="all">全部词条（62）</option>
+              <option value="positive">正面个人词条（31 · 耗点）</option>
+              <option value="negative">负面个人词条（25 · 补点）</option>
+              <option value="global">全局强制词条（6）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="modBody" class="mod-scroll"></div>
       </section>
 
       <section hidden id="chat" class="chat-shell">

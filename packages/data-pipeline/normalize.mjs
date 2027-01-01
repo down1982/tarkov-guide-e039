@@ -191,3 +191,51 @@ export function normalize(mode, raw, permanent) {
   }
   return { tasks, items, hideout, index }
 }
+
+export function normalizeSeason(raw, zh = {}, en = {}) {
+  assert(raw?.id && raw?.perks?.common && raw?.perks?.personal, 'Missing season perks data')
+  const global = raw.perks.common.map((p) => ({
+    id: p.id,
+    name: (zh[p.name] || en[p.name] || p.id).trim(),
+    en: (en[p.name] || '').trim(),
+    description: (zh[p.description] || en[p.description] || '').trim(),
+  }))
+  const personalIds = new Set(raw.perks.personal.map((p) => p.id))
+  const exclusiveMap = new Map(raw.perks.personal.map((p) => [p.id, new Set()]))
+  // Symmetrize exclusive edges so conflict checks are strictly bidirectional.
+  for (const p of raw.perks.personal) {
+    for (const ex of p.exclusiveToPerks || []) {
+      if (!personalIds.has(ex) || ex === p.id) continue
+      exclusiveMap.get(p.id).add(ex)
+      exclusiveMap.get(ex).add(p.id)
+    }
+  }
+  const personal = raw.perks.personal
+    .map((p) => {
+      assert(Number.isInteger(p.points) && p.points !== 0, 'Invalid perk points ' + p.id)
+      return {
+        id: p.id,
+        name: (zh[p.name] || en[p.name] || p.id).trim(),
+        en: (en[p.name] || '').trim(),
+        description: (zh[p.description] || en[p.description] || '').trim(),
+        type: p.points < 0 ? 'positive' : 'negative',
+        points: p.points,
+        exclusive: [...exclusiveMap.get(p.id)].sort(),
+      }
+    })
+    .sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'positive' ? -1 : 1
+      if (a.type === 'positive' && a.points !== b.points) return a.points - b.points
+      if (a.type === 'negative' && a.points !== b.points) return b.points - a.points
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+    })
+  return {
+    id: raw.id,
+    name: (zh[raw.name] || en[raw.name] || 'Season').trim(),
+    en: (en[raw.name] || '').trim(),
+    start: raw.start ? new Date(raw.start).toISOString() : null,
+    end: raw.end ? new Date(raw.end).toISOString() : null,
+    global,
+    personal,
+  }
+}
