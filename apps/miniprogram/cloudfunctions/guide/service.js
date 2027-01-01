@@ -1,5 +1,6 @@
 const { prompt, clip } = require('./context')
 const { modes, query } = require('./query')
+const { buildPreRaidPlan, GOALS, PLAYSTYLES } = require('./planner')
 const models = ['deepseek-v4.1-flash-1214', 'hy4-flash', 'hy4']
 const tools = [
   'search_tasks',
@@ -14,6 +15,7 @@ const tools = [
   'search_crafts',
   'search_barters',
   'get_traders_and_prestige',
+  'build_pre_raid_plan',
 ]
 
 function createGuide(cloud, env) {
@@ -54,6 +56,26 @@ function createGuide(cloud, env) {
           return { error: '查询无效' }
         const q = typeof event.query === 'string' ? event.query : ''
         const safeStr = (v) => (typeof v === 'string' && v.length <= 120 ? v : undefined)
+        if (event.tool === 'build_pre_raid_plan') {
+          const lvl =
+            Number.isInteger(event.player_level) && event.player_level >= 1 && event.player_level <= 100
+              ? event.player_level
+              : undefined
+          return buildPreRaidPlan(db, {
+            mode,
+            player_level: lvl,
+            goal: GOALS.includes(event.goal) ? event.goal : 'balanced',
+            playstyle: PLAYSTYLES.includes(event.playstyle) ? event.playstyle : 'solo',
+            map: safeStr(event.map) || safeStr(q),
+            focus_trader: safeStr(event.focus_trader),
+            preferred_caliber: safeStr(event.preferred_caliber),
+            completed_tasks: Array.isArray(event.completed_tasks)
+              ? event.completed_tasks.slice(0, 80)
+              : undefined,
+            active_tasks: Array.isArray(event.active_tasks) ? event.active_tasks.slice(0, 30) : undefined,
+            limit: 8,
+          })
+        }
         const minPen =
           Number.isInteger(event.min_pen) && event.min_pen >= 0 && event.min_pen <= 100
             ? event.min_pen

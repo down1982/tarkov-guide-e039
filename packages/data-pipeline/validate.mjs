@@ -65,11 +65,11 @@ export function buildLinks(m) {
     '',
     ...m.guides.map((g) => '- [' + g.title + '](' + root + 'guides/' + g.id + '.md) ' + g.version),
     '',
-    '## Remote MCP（公开只读 · 数据 + 可视化指引）',
+    '## Remote MCP（公开只读 · 数据 + 战前规划 + 可视化指引）',
     '',
     '- 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）',
-    '- 工具（14）：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`、`render_visual_guide`（输出 Mermaid 路线/任务拓扑、穿甲刻度条与留卖决策卡）',
-    '- 内置指引 Prompts（4）：`raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout`',
+    '- 工具（15）：`build_pre_raid_plan`（全维度自适应战前与下一步规划）、`render_visual_guide`（Mermaid 拓扑/穿甲天梯/留卖决策卡）、`plan_map_route`、`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`',
+    '- 内置指引 Prompts（5）：`pre_raid_planner`、`raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout`',
     '',
   ].join('\n')
 }

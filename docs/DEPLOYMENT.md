@@ -16,7 +16,7 @@ npm run dev
 
 - 日常调试只需 `npm ci` 和 `npm run dev`。Windows PowerShell 禁止运行 npm.ps1 时换用 npm.cmd。Windows 冒烟测试使用已安装的 Chrome，Linux/macOS 先运行 `npx playwright install chromium`。
 - `npm run sync` 同时执行 postsync 构建小程序与云函数副本。网络失败保留已有标准数据。离线重建仅使用上次完整拉取的 .cache，避免使用中断下载后的混合缓存。数据字段见 [DATA.md](DATA.md)。
-- `npm run mini` 只重建小程序和云函数数据。勿直接改 generated、syncData/snapshot.js、guide/query.js 或 guide/context.js。共享逻辑源在 packages/shared。
+- `npm run mini` 只重建小程序和云函数数据。勿直接改 generated、syncData/snapshot.js、guide/query.js、guide/context.js 或 guide/planner.js。共享逻辑源在 packages/shared。
 - `npm run smoke` 在临时端口启动本地 Worker，用 MCP SDK、Chrome 和 EdgeOne 本地适配测试验收，退出后释放端口。测试不向模型发送真实问题。dry-run 只检查打包和绑定。
 - `npm run dev` 的地址以终端为准，默认 http://127.0.0.1:8787/ 。静态页、/llms.txt、/data/generated/manifest.json 和 /mcp 无需模型。数据或网页源文件改变后重新启动以生成新资产。
 
@@ -63,7 +63,8 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 |search_barters|`{"query":"UNTAR","trader":"Peacekeeper"}` 的 UNTAR 容器与商人以物易物兑换条件|
 |get_traders_and_prestige|`{"mode":"pve","trader":"Prapor"}` 的 LL1–LL4 门槛与 Prestige 1–6 晋升要求|
 |render_visual_guide|`{"topic":"raid_brief","mode":"pve","map":"末路"}` 的 Mermaid 行动图、Boss 威胁条与战前勾选清单|
-|prompts/list & prompts/get|核对 `raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout` 4 套内置指引模板|
+|build_pre_raid_plan|`{"mode":"pve","player_level":18,"goal":"kappa","playstyle":"solo"}` 的智能出图推荐、DAG 任务排序、钥匙兑换、穿甲弹药与 FIR 留物雷达|
+|prompts/list & prompts/get|核对 `pre_raid_planner`、`raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout` 5 套内置指引模板|
 
 ## 3　EdgeOne Pages / Makers
 

@@ -18,13 +18,18 @@ const client = new Client({ name: 'e039-smoke', version: '1.0' })
 let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
-  assert.equal((await client.listTools()).tools.length, 14)
-  assert.equal((await client.listPrompts()).prompts.length, 4)
+  assert.equal((await client.listTools()).tools.length, 15)
+  assert.equal((await client.listPrompts()).prompts.length, 5)
   const samplePrompt = await client.getPrompt({
     name: 'raid_prep_brief',
     arguments: { map: '海关', mode: 'pve' },
   })
   assert.match(samplePrompt.messages[0].content.text, /flowchart LR/)
+  const planPrompt = await client.getPrompt({
+    name: 'pre_raid_planner',
+    arguments: { player_level: '18', goal: 'kappa', mode: 'pve' },
+  })
+  assert.match(planPrompt.messages[0].content.text, /战前作战与下一步规划/)
   console.log('SDK OK prompts/list + prompts/get')
   for (const [name, args, check] of [
     ['get_meta_manifest', {}, (r) => r.uuid.startsWith('e039')],
@@ -68,6 +73,11 @@ try {
       'render_visual_guide',
       { topic: 'raid_brief', mode: 'pve', map: '末路' },
       (r) => /flowchart LR/.test(r.mermaid) && /Povodyr/.test(r.markdown),
+    ],
+    [
+      'build_pre_raid_plan',
+      { mode: 'pve', player_level: 18, goal: 'kappa', playstyle: 'solo' },
+      (r) => Boolean(r.recommendedMap) && r.tasks.length > 0 && /flowchart LR/.test(r.mermaid),
     ],
   ]) {
     const response = await client.callTool({ name, arguments: args })
@@ -169,9 +179,33 @@ try {
     assert.match(await page.innerText('#modStatus'), /配点合法/)
     await page.screenshot({ path: '.cache/mod-' + width + '.png', fullPage: true })
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('[data-tab=planner]')
+    await page.waitForSelector('#planBody .plan-map-card')
+    await page.fill('#planLevel', '18')
+    await page.selectOption('#planGoal', 'kappa')
+    const planText = await page.innerText('#planBody')
+    assert.match(planText, /推荐优先出击地图/)
+    assert.match(planText, /推荐弹药配装/)
+    assert.match(planText, /FIR 雷达/)
+    assert.match(await page.textContent('#planMdBuf'), /flowchart LR/)
+    if (width >= 1366) {
+      const topSet = await page.evaluate(
+        () =>
+          [...new Set([...document.querySelectorAll('.nav-tabs [data-tab]')].map((b) => b.offsetTop))].length
+      )
+      assert.equal(topSet, 1, 'Topbar tabs must fit on a single row at 1366px')
+    }
+    await page.screenshot({ path: '.cache/planner-' + width + '.png', fullPage: true })
+    const firstDone = page.locator('#planBody .plan-task-row .copy-btn').first()
+    if (await firstDone.count()) {
+      await firstDone.click()
+      await page.waitForSelector('#planClearDoneBtn:not([hidden])')
+      await page.click('#planClearDoneBtn')
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.click('[data-tab=agent]')
     await page.waitForSelector('#agentVisualOut h3')
-    assert.match(await page.innerText('#agentVisualOut'), /进图作战简报/)
+    assert.match(await page.innerText('#agentVisualOut'), /战前作战规划/)
     await page.click('[data-client=cursor]')
     await page.check('#agentWithToken')
     assert.match(await page.innerText('#agentSnippet'), /X-TarkovTracker-Token/)

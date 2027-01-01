@@ -47,7 +47,7 @@ test('split offline packs round trip all three modes, keep main < 1.3 MiB and su
   assert(mainBytes < 1.3 * 1024 * 1024, 'main package bytes=' + mainBytes)
   assert(subBytes < 0.6 * 1024 * 1024, 'sub package bytes=' + subBytes)
   assert(mainBytes + subBytes < 2 * 1024 * 1024)
-  for (const f of ['query', 'context'])
+  for (const f of ['query', 'context', 'planner'])
     assert(
       readFileSync('packages/shared/' + f + '.js').equals(
         readFileSync(root + '/../cloudfunctions/guide/' + f + '.js')
@@ -113,12 +113,20 @@ test('native 4-tabBar + subpackage WXML/WXSS compilation, route, progress, recip
   home.openRoute()
   assert.match(lastNav, /^\/sub\/pages\/route\/index\?mode=pve&map=/)
 
-  // 2. Subpackage Route page
+  // 2. Subpackage Route / Pre-Raid Planner page
   const routePage = loadPage('sub/pages/route')
   routePage.onLoad({ mode: 'pve', map: encodeURIComponent('海关') })
   assert(routePage.data.tasks.length > 0)
   assert(routePage.data.brief && routePage.data.brief.duration > 0)
-  assert.match(view('sub/pages/route', routePage.data), /必带钥匙清单/)
+  assert(routePage.data.ammoList.length > 0 && routePage.data.lootRadar.length > 0)
+  const routeHtml = view('sub/pages/route', routePage.data)
+  assert.match(routeHtml, /必带钥匙清单/)
+  assert.match(routeHtml, /推荐弹药配装/)
+  assert.match(routeHtml, /局内顺路 FIR 留物雷达/)
+  routePage.pickOpt({ currentTarget: { dataset: { field: 'goalIndex' } }, detail: { value: 1 } })
+  routePage.pickOpt({ currentTarget: { dataset: { field: 'styleIndex' } }, detail: { value: 3 } })
+  assert.equal(routePage.data.goalIndex, 1)
+  assert.equal(routePage.data.styleIndex, 3)
   assert.match(routePage.onShareAppMessage().path, /\/sub\/pages\/route\/index/)
 
   // 3. Subpackage Detail page (Task + Toggle Done -> clears collector item!)
@@ -358,6 +366,14 @@ test('release uploads, incremental card cache, source validation, msgSecCheck an
     (await guide({ action: 'search', query: 'Prapor', tool: 'get_traders_and_prestige' })).traders.length,
     1
   )
+  const cloudPlan = await guide({
+    action: 'search',
+    mode: 'pve',
+    tool: 'build_pre_raid_plan',
+    player_level: 18,
+    goal: 'kappa',
+  })
+  assert(cloudPlan.recommendedMap && cloudPlan.tasks.length > 0)
   const store = mini('store')
   store.resetMemory()
   store.load('pve')

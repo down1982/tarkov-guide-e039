@@ -5,6 +5,7 @@ import shared from '../packages/shared/query.js'
 import context from '../packages/shared/context.js'
 import progressMod from '../packages/shared/progress.js'
 import visualMod from '../packages/shared/visual.js'
+import plannerMod from '../packages/shared/planner.js'
 
 const dbs = {
   pve: snapshot('pve'),
@@ -13,8 +14,8 @@ const dbs = {
 }
 const modeDb = (mode) => ({ ...dbs[mode], guides: dbs[mode].guides.filter((g) => g.modes.includes(mode)) })
 
-// 53-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress, maps/ammo/crafts/barters, visual guides & safety regression suite (EFT 1.4.0)
-test('eval suite: 53 anti-hallucination, slang, mode isolation, full datasets, visual guides and safety assertions', () => {
+// 58-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress, maps/ammo/crafts/barters, visual guides, pre-raid planner & safety regression suite (EFT 1.4.0)
+test('eval suite: 58 anti-hallucination, slang, mode isolation, full datasets, visual guides, pre-raid planner and safety assertions', () => {
   // 1-8: Chinese slang & alias disambiguation across items, hideout, traders, tasks
   const slangCases = [
     ['items', '显卡', (rows) => rows[0]?.slug === 'graphics-card'],
@@ -239,4 +240,76 @@ test('eval suite: 53 anti-hallucination, slang, mode isolation, full datasets, v
   })
   assert.equal(s2Vis.validation.conflicts.length, 1)
   assert.match(s2Vis.markdown, /互斥冲突/)
+
+  // 54-58: Adaptive Pre-Raid & Next-Step Planning Engine (DAG readiness, map recommendation, level cap, ammo/loot, S2 alerts)
+  const lv18Kappa = plannerMod.buildPreRaidPlan(dbs.pve, {
+    mode: 'pve',
+    player_level: 18,
+    goal: 'kappa',
+    playstyle: 'solo',
+  })
+  assert(lv18Kappa.recommendedMap && lv18Kappa.mapRecommendations.length >= 3)
+  assert(lv18Kappa.tasks.length > 0 && lv18Kappa.loadout.ammoAdvice.recommendations.length >= 3)
+  assert(lv18Kappa.lootRadar.length >= 3 && lv18Kappa.traderMilestones.length >= 5)
+  assert(lv18Kappa.lootRadar.every((x) => !/卢布|美元|欧元/.test(x.name)))
+  assert.match(lv18Kappa.mermaid, /^flowchart LR/)
+  assert.match(lv18Kappa.markdown, /战前作战与下一步规划/)
+
+  // Ground Zero level cap alert at Lv.25
+  const gzOver = plannerMod.buildPreRaidPlan(dbs.pve, {
+    mode: 'pve',
+    player_level: 25,
+    map: '中心区',
+  })
+  assert(gzOver.alerts.some((a) => a.includes('中心区 21+')))
+
+  // Exact DAG unlocking when completed_tasks + active_tasks are provided
+  const taskById = new Map(dbs.pve.tasks.map((t) => [t.id, t]))
+  const childTask = dbs.pve.tasks.find((t) => {
+    if (!t.requires || t.requires.length !== 1 || !t.maps || !t.maps.length || (t.level || 1) > 20)
+      return false
+    const p = taskById.get(t.requires[0].task)
+    return p && (!p.requires || !p.requires.length) && (p.level || 1) <= 10
+  })
+  const rootTask = childTask && taskById.get(childTask.requires[0].task)
+  assert(rootTask && childTask, 'Expected starter -> child DAG pair')
+  const dagPlan = plannerMod.buildPreRaidPlan(dbs.pve, {
+    mode: 'pve',
+    player_level: 20,
+    map: childTask.maps[0],
+    completed_tasks: [rootTask.name],
+    active_tasks: [childTask.name],
+  })
+  assert.equal(dagPlan.profile.exactProgressUsed, true)
+  assert(!dagPlan.tasks.some((t) => t.id === rootTask.id))
+  assert.equal(dagPlan.tasks[0].id, childTask.id)
+  assert.equal(dagPlan.tasks[0].readiness, 'active')
+
+  // Playstyle & caliber ballistic adaptation (budget vs boss_hunt on End of the Line)
+  const budgetPlan = plannerMod.buildPreRaidPlan(dbs.pve, {
+    mode: 'pve',
+    player_level: 15,
+    map: '海关',
+    playstyle: 'budget',
+    preferred_caliber: '5.56x45',
+  })
+  const bossPlan = plannerMod.buildPreRaidPlan(dbs.pve, {
+    mode: 'pve',
+    player_level: 35,
+    map: '末路',
+    playstyle: 'boss_hunt',
+  })
+  assert(bossPlan.loadout.ammoAdvice.targetPen > budgetPlan.loadout.ammoAdvice.targetPen)
+  assert(budgetPlan.loadout.ammoAdvice.recommendations.every((a) => /5\.56/.test(a.caliber)))
+  assert(bossPlan.alerts.some((a) => a.includes('БЛОК А')))
+
+  // PvPS seasonal + invalid S2 modifier alerts
+  const pvpsPlan = plannerMod.buildPreRaidPlan(dbs.pvps, {
+    mode: 'pvps',
+    player_level: 15,
+    goal: 'season',
+    selected_modifiers: ['Kappa 协议', '强化安全箱'],
+  })
+  assert(pvpsPlan.alerts.some((a) => a.includes('UNTAR')))
+  assert(pvpsPlan.alerts.some((a) => a.includes('词条当前不合法')))
 })

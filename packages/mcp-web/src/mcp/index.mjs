@@ -1,9 +1,11 @@
 import shared from '../../../shared/query.js'
 import progressMod from '../../../shared/progress.js'
 import visualMod from '../../../shared/visual.js'
+import plannerMod from '../../../shared/planner.js'
 
 const { applyProgress } = progressMod
 const { renderVisualGuide } = visualMod
+const { buildPreRaidPlan, GOALS, PLAYSTYLES } = plannerMod
 const progressAwareTools = new Set([
   'search_tasks',
   'get_task_detail',
@@ -11,6 +13,7 @@ const progressAwareTools = new Set([
   'get_hideout_requirements',
   'plan_map_route',
   'render_visual_guide',
+  'build_pre_raid_plan',
 ])
 const string = { type: 'string', maxLength: 120 }
 const boolean = { type: 'boolean' }
@@ -141,8 +144,43 @@ const tools = [
     },
     ['topic']
   ),
+  tool(
+    'build_pre_raid_plan',
+    '全维度自适应战前与下一步规划：综合当前任务进度（支持 X-TarkovTracker-Token 或内联 completed_tasks/active_tasks）、人物等级、规划目标与玩法风格，自动推荐最优出击地图、串联高杠杆/Kappa 主线任务、汇总钥匙与商人兑换替代、匹配穿甲弹药、生成局内 FIR 留物雷达、商人 LL 升级倒计时、地图 Boss/撤离态势与 Mermaid 执行流程图。',
+    {
+      mode,
+      player_level: { type: 'integer', minimum: 1, maximum: 100 },
+      goal: { type: 'string', enum: GOALS },
+      playstyle: { type: 'string', enum: PLAYSTYLES },
+      map: string,
+      focus_trader: string,
+      preferred_caliber: string,
+      completed_tasks: { type: 'array', items: string, maxItems: 80 },
+      active_tasks: { type: 'array', items: string, maxItems: 30 },
+      selected_modifiers: { type: 'array', items: string, maxItems: 25 },
+      limit: { type: 'integer', minimum: 1, maximum: 15 },
+    }
+  ),
 ]
 const prompts = [
+  {
+    name: 'pre_raid_planner',
+    title: '全维度战前与下一步作战规划（自动选图 + 配装 + FIR 雷达）',
+    description:
+      '只需给人物等级或目标（如冲 Kappa / 冲级 / 刷商人 / 省钱跑任务），即可综合任务前置链、钥匙兑换、弹药穿甲、地图 Boss/撤离与局内留物雷达，输出完整下一步作战方案。',
+    arguments: [
+      { name: 'player_level', description: '人物当前等级（1-100，可省略）', required: false },
+      {
+        name: 'goal',
+        description: '目标：balanced / kappa / leveling / trader_rep / loot / season',
+        required: false,
+      },
+      { name: 'map', description: '指定地图（省略则自动推荐最优出击地图）', required: false },
+      { name: 'playstyle', description: '风格：solo / squad / budget / boss_hunt', required: false },
+      { name: 'mode', description: '游戏模式：pve（默认）/ pvp / pvps', required: false },
+      { name: 'completed_tasks', description: '可选，逗号分隔已完成任务名/ID', required: false },
+    ],
+  },
   {
     name: 'raid_prep_brief',
     title: '进图作战简报（含 Mermaid 路线图与钥匙清单）',
@@ -222,9 +260,9 @@ export async function rpc(body, version, load, options = {}) {
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.5.0', title: 'Tarkov Guide e039' },
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.6.0', title: 'Tarkov Guide e039' },
         instructions:
-          '只读攻略与可视化行动指引 · e039b329-6dad-4a2f-bf70-2613209245f2。请先确认 pve / pvp / pvps 模式；面向玩家展示进图路线、任务前置链、留卖决策、弹药对比或 S2 词条配点时，优先调用 render_visual_guide 或内置 prompts，以清晰的表格、勾选清单和 Mermaid 流程图呈现（勿直接堆砌原始 JSON）；可选传 X-TarkovTracker-Token 按个人进度临时过滤（零落库）。',
+          '只读攻略与战前规划引擎 · e039b329-6dad-4a2f-bf70-2613209245f2。请先确认 pve / pvp / pvps 模式；当玩家询问“下一步打哪/帮我做战前规划/我 X 级怎么推进”时，优先调用 build_pre_raid_plan（可传 player_level、goal、playstyle、map、completed_tasks、active_tasks 或通过 X-TarkovTracker-Token 自动过滤），并直接结合表格、勾选清单和 Mermaid 流程图向玩家呈现清晰可执行的方案；单项查图/查弹/查留物可用 render_visual_guide 或对应只读工具（勿堆砌原始 JSON）。',
       },
     })
   if (method === 'ping') return reply({ result: {} })
@@ -237,7 +275,24 @@ export async function rpc(body, version, load, options = {}) {
     const pMode = shared.modes.includes(pArgs.mode) ? pArgs.mode : 'pve'
     const db = await load(pMode)
     let visual
-    if (spec.name === 'raid_prep_brief') {
+    if (spec.name === 'pre_raid_planner') {
+      const lvl = Number.parseInt(String(pArgs.player_level || ''), 10)
+      const completed = pArgs.completed_tasks
+        ? String(pArgs.completed_tasks)
+            .split(/[,，、]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 80)
+        : undefined
+      visual = buildPreRaidPlan(db, {
+        mode: pMode,
+        player_level: Number.isInteger(lvl) && lvl >= 1 && lvl <= 100 ? lvl : undefined,
+        goal: GOALS.includes(pArgs.goal) ? pArgs.goal : 'balanced',
+        playstyle: PLAYSTYLES.includes(pArgs.playstyle) ? pArgs.playstyle : 'solo',
+        map: pArgs.map ? String(pArgs.map).slice(0, 80) : undefined,
+        completed_tasks: completed,
+      })
+    } else if (spec.name === 'raid_prep_brief') {
       visual = renderVisualGuide(db, {
         topic: 'raid_brief',
         mode: pMode,
@@ -310,13 +365,17 @@ export async function rpc(body, version, load, options = {}) {
       ? { ...db, guides: db.guides.filter((g) => g.modes.includes(args.mode)) }
       : db
   const rawResult =
-    spec.name === 'render_visual_guide'
-      ? renderVisualGuide(selected, { ...args, mode: requestedMode })
-      : shared.query(selected, spec.name, args)
+    spec.name === 'build_pre_raid_plan'
+      ? buildPreRaidPlan(selected, { ...args, mode: requestedMode })
+      : spec.name === 'render_visual_guide'
+        ? renderVisualGuide(selected, { ...args, mode: requestedMode })
+        : shared.query(selected, spec.name, args)
   const result =
     progressMeta && !rawResult.error ? { ...rawResult, progressApplied: progressMeta } : rawResult
   const textOut =
-    spec.name === 'render_visual_guide' && result.markdown ? result.markdown : JSON.stringify(result)
+    (spec.name === 'render_visual_guide' || spec.name === 'build_pre_raid_plan') && result.markdown
+      ? result.markdown
+      : JSON.stringify(result)
   return reply(
     {
       result: {

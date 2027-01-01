@@ -9,6 +9,7 @@ const {
   searchAmmo,
 } = require('../../shared/query')
 const { normalizeProgress, applyProgress } = require('../../shared/progress')
+const { buildPreRaidPlan } = require('../../shared/planner')
 const $ = (id) => document.getElementById(id)
 const appUrl = (path) => new URL(path, document.baseURI)
 
@@ -21,6 +22,7 @@ let mode = 'pve',
   chatSession,
   userProgress = null
 const selectedModifiers = new Set()
+const adhocDoneTasks = new Set()
 
 const labels = {
   tasks: '任务、地图、商人或黑话（如 3x4 / 俄商 / 末路）',
@@ -630,6 +632,38 @@ function populateFilters() {
     }
     calEl.value = calibers.includes(prevCal) ? prevCal : ''
   }
+  const planMapEl = $('planMap')
+  if (planMapEl) {
+    const prev = planMapEl.value
+    const mNames = (db.maps || []).map((m) => m.name)
+    planMapEl.replaceChildren()
+    add(planMapEl, 'option', '自动推荐最优地图').value = ''
+    for (const name of mNames) add(planMapEl, 'option', name).value = name
+    planMapEl.value = mNames.includes(prev) ? prev : ''
+  }
+  const planTraderEl = $('planTrader')
+  if (planTraderEl) {
+    const prev = planTraderEl.value
+    const tNames = Array.from(new Set(db.tasks.map((t) => t.trader).filter(Boolean)))
+    planTraderEl.replaceChildren()
+    add(planTraderEl, 'option', '不限商人').value = ''
+    for (const name of tNames) add(planTraderEl, 'option', name).value = name
+    planTraderEl.value = tNames.includes(prev) ? prev : ''
+  }
+  const planCalEl = $('planCaliber')
+  if (planCalEl) {
+    const prev = planCalEl.value
+    const cNames = Array.from(new Set((db.ammo || []).map((a) => a.caliber).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, 'en')
+    )
+    planCalEl.replaceChildren()
+    add(planCalEl, 'option', '自动匹配弹药').value = ''
+    for (const c of cNames) add(planCalEl, 'option', c).value = c
+    planCalEl.value = cNames.includes(prev) ? prev : ''
+  }
+  if ($('planLevel') && !$('planLevel').value && db.progress?.playerLevel) {
+    $('planLevel').value = String(db.progress.playerLevel)
+  }
 }
 
 function more(start) {
@@ -829,11 +863,253 @@ function syncActiveDb() {
   }
 }
 
+function renderPlanner() {
+  if (!db) return
+  const body = $('planBody')
+  body.replaceChildren()
+  const rawLvl = Number.parseInt($('planLevel').value, 10)
+  const playerLevel = Number.isInteger(rawLvl) && rawLvl >= 1 && rawLvl <= 100 ? rawLvl : undefined
+  const goal = $('planGoal').value || 'balanced'
+  const playstyle = $('planStyle').value || 'solo'
+  const mapVal = $('planMap').value || undefined
+  const traderVal = $('planTrader').value || undefined
+  const caliberVal = $('planCaliber').value || undefined
+  const completedIds = [...adhocDoneTasks]
+
+  $('planClearDoneBtn').hidden = completedIds.length === 0
+
+  const plan = buildPreRaidPlan(db, {
+    mode,
+    player_level: playerLevel,
+    goal,
+    playstyle,
+    map: mapVal,
+    focus_trader: traderVal,
+    preferred_caliber: caliberVal,
+    completed_tasks: completedIds,
+    selected_modifiers: [...selectedModifiers],
+    limit: 8,
+  })
+
+  $('planMdBuf').textContent = plan.markdown
+  $('planPromptBuf').textContent = [
+    `请调用 tarkov-e039 的 build_pre_raid_plan 为我做下一步战前规划：`,
+    `模式 ${mode.toUpperCase()}`,
+    playerLevel ? `人物等级 Lv.${playerLevel}` : '',
+    `目标「${plan.profile.goalLabel}」`,
+    `风格「${plan.profile.playstyleLabel}」`,
+    mapVal ? `指定地图「${mapVal}」` : '自动推荐最优出击地图',
+    traderVal ? `重点商人 ${traderVal}` : '',
+    caliberVal ? `偏好口径 ${caliberVal}` : '',
+    completedIds.length ? `已临时排除 ${completedIds.length} 个任务` : '',
+  ]
+    .filter(Boolean)
+    .join('，')
+
+  const hero = add(body, 'section', '', 'agent-card')
+  const hTop = add(hero, 'div', '', 'agent-card-head')
+  const hLeft = add(hTop, 'div', '', '')
+  add(hLeft, 'div', `PRE-RAID TACTICAL PLANNER · ${mode.toUpperCase()}`, 'chat-eyebrow')
+  add(
+    hLeft,
+    'h2',
+    `${plan.recommendedMap} · ${plan.autoSelectedMap ? '自动推荐首选出击图' : '指定地图战前方案'}`
+  )
+  const badges = add(hTop, 'div', '', 'agent-pills')
+  add(badges, 'span', plan.profile.goalLabel, 'badge badge-count')
+  add(badges, 'span', plan.profile.playstyleLabel, 'badge badge-fir')
+  if (plan.profile.playerLevel) add(badges, 'span', 'Lv.' + plan.profile.playerLevel, 'badge')
+  if (plan.profile.exactProgressUsed) {
+    add(badges, 'span', `已按进度排除 ${plan.profile.completedTasksCount} 任务`, 'badge badge-fir')
+  }
+
+  const statGrid = add(hero, 'div', '', 'stat-grid')
+  for (const m of plan.metrics) {
+    const card = add(statGrid, 'div', '', 'stat-card')
+    add(card, 'span', m.label, 'stat-label')
+    add(card, 'span', m.value, 'stat-value ' + (m.tone ? 'is-' + m.tone : ''))
+  }
+
+  if (plan.alerts.length) {
+    const alertBox = add(hero, 'div', '', 'plan-alert')
+    alertBox.style.marginTop = '12px'
+    alertBox.textContent = plan.alerts.join('\n')
+  }
+
+  if (plan.mapRecommendations.length) {
+    const mapCard = add(body, 'section', '', 'agent-card')
+    const mh = add(mapCard, 'div', '', 'agent-card-head')
+    add(mh, 'h2', '推荐优先出击地图（点击任意地图切换主方案）')
+    if (mapVal) {
+      const resetBtn = add(mh, 'button', '恢复自动推荐', 'copy-btn')
+      resetBtn.type = 'button'
+      resetBtn.onclick = () => {
+        $('planMap').value = ''
+        renderPlanner()
+      }
+    }
+    const grid = add(mapCard, 'div', '', 'plan-map-grid')
+    for (const [idx, m] of plan.mapRecommendations.slice(0, 4).entries()) {
+      const btn = add(
+        grid,
+        'button',
+        '',
+        'plan-map-card' + (m.map === plan.recommendedMap ? ' is-active' : '')
+      )
+      btn.type = 'button'
+      const top = add(btn, 'div', '', 'plan-map-top')
+      add(top, 'strong', `${idx === 0 ? '#1 ' : '#' + (idx + 1) + ' '}${m.map}`)
+      add(top, 'span', m.duration ? m.duration + 'm' : '', 'badge')
+      add(btn, 'span', m.reason, 'plan-task-sub')
+      const meter = add(btn, 'div', '', 'meter-row')
+      const bar = document.createElement('progress')
+      bar.className =
+        'meter-bar ' + (m.maxBossChance >= 100 ? 'is-rose' : m.maxBossChance >= 50 ? '' : 'is-emerald')
+      bar.max = 100
+      bar.value = m.maxBossChance
+      bar.setAttribute('aria-label', `${m.map} Boss 最高刷新率 ${m.maxBossChance}%`)
+      meter.append(bar)
+      add(meter, 'span', m.topBoss, 'badge ' + (m.maxBossChance >= 100 ? 'badge-rose' : ''))
+      btn.onclick = () => {
+        $('planMap').value = m.map
+        renderPlanner()
+      }
+    }
+  }
+
+  const execCard = add(body, 'section', '', 'agent-card')
+  const eh = add(execCard, 'div', '', 'agent-card-head')
+  add(eh, 'h2', `${plan.recommendedMap} · 本局执行拓扑与必带清单`)
+  add(eh, 'span', `${plan.tasks.length} 个任务 · ${plan.loadout.keys.length} 把钥匙`, 'badge badge-count')
+
+  const flow = add(execCard, 'div', '', 'vis-flow')
+  const col1 = add(flow, 'div', '', 'vis-col')
+  add(col1, 'div', '01 · 战前必带钥匙与道具', 'vis-col-title')
+  for (const k of plan.loadout.keys) {
+    const note = k.barter ? ` · ${k.barter}` : k.flea ? ` · ${fmtRub(k.flea)}` : ''
+    add(col1, 'div', `🔑 ${k.name}${note}`, 'vis-node')
+  }
+  for (const b of plan.loadout.bringItems) {
+    add(col1, 'div', `📡 ${b.name} ×${b.count}`, 'vis-node')
+  }
+  if (!plan.loadout.keys.length && !plan.loadout.bringItems.length) {
+    add(col1, 'div', '本局无需强制钥匙或标记道具', 'vis-node')
+  }
+
+  const col2 = add(flow, 'div', '', 'vis-col is-center')
+  add(col2, 'div', '02 · 本局优先任务', 'vis-col-title')
+  for (const t of plan.tasks.slice(0, 6)) {
+    add(col2, 'div', `${t.name} · ${t.trader}${t.kappa ? ' ★Kappa' : ''}`, 'vis-node')
+  }
+  if (!plan.tasks.length) add(col2, 'div', '当前条件下本图无待清任务', 'vis-node')
+
+  const col3 = add(flow, 'div', '', 'vis-col')
+  add(col3, 'div', '03 · 撤离点与转图通道', 'vis-col-title')
+  for (const ex of (plan.mapIntel.pmcExtracts || []).slice(0, 5)) add(col3, 'div', '🚪 ' + ex, 'vis-node')
+  for (const tr of (plan.mapIntel.transits || []).slice(0, 3)) add(col3, 'div', '🔁 转图：' + tr, 'vis-node')
+
+  if (plan.tasks.length) {
+    const listSec = add(execCard, 'div', '', 'detail-section')
+    add(listSec, 'h2', '串联任务明细（点任务名查详情 · 点右侧临时标为已完成以重算下一步）')
+    for (const t of plan.tasks) {
+      const row = add(listSec, 'div', '', 'plan-task-row')
+      const main = add(row, 'div', '', 'plan-task-main')
+      const titleBtn = add(
+        main,
+        'button',
+        `${t.name} · ${t.trader}${t.level ? ' Lv.' + t.level : ''}`,
+        'plan-task-title'
+      )
+      titleBtn.type = 'button'
+      titleBtn.onclick = () => {
+        const taskTab = document.querySelector('[data-tab="tasks"]')
+        if (taskTab) select('[data-tab]', taskTab)
+        tab = 'tasks'
+        $('q').value = t.id
+        $('map').value = ''
+        $('trader').value = ''
+        $('kappa').checked = $('season').checked = false
+        render()
+      }
+      if (t.objectives.length) add(main, 'span', t.objectives.slice(0, 2).join('；'), 'plan-task-sub')
+      const right = add(row, 'div', '', 'ask-actions')
+      for (const tag of t.tags.slice(0, 2)) add(right, 'span', tag, 'badge badge-count')
+      const doneBtn = add(right, 'button', '✓ 已完成', 'copy-btn')
+      doneBtn.type = 'button'
+      doneBtn.onclick = () => {
+        adhocDoneTasks.add(t.id)
+        renderPlanner()
+      }
+    }
+  }
+
+  const grid2 = add(body, 'div', '', 'agent-grid-2')
+  const ammoCard = add(grid2, 'section', '', 'agent-card')
+  const ah = add(ammoCard, 'div', '', 'agent-card-head')
+  add(ah, 'h2', '推荐弹药配装')
+  add(ah, 'span', '目标穿甲 ≥ ' + plan.loadout.ammoAdvice.targetPen, 'badge badge-count')
+  add(ammoCard, 'p', plan.loadout.ammoAdvice.guidance, 'detail-note')
+  for (const a of plan.loadout.ammoAdvice.recommendations) {
+    const src = [a.craft ? '制造:' + a.craft : '', a.barter ? '兑换:' + a.barter : '']
+      .filter(Boolean)
+      .join(' · ')
+    const line = addLine(ammoCard, `${a.short || a.name} (${a.caliber})${src ? ' · ' + src : ''}`, [])
+    const meter = add(line, 'div', '', 'meter-row')
+    const bar = document.createElement('progress')
+    bar.className = 'meter-bar ' + (a.pen >= 50 ? '' : a.pen >= 40 ? 'is-emerald' : 'is-indigo')
+    bar.max = 70
+    bar.value = Math.min(70, a.pen)
+    bar.setAttribute('aria-label', `${a.name} 穿甲 ${a.pen}`)
+    meter.append(bar)
+    add(
+      meter,
+      'span',
+      '穿 ' + a.pen,
+      'badge ' + (a.pen >= 50 ? 'badge-count' : a.pen >= 40 ? 'badge-fir' : '')
+    )
+  }
+
+  const lootCard = add(grid2, 'section', '', 'agent-card')
+  const lh = add(lootCard, 'div', '', 'agent-card-head')
+  add(lh, 'h2', '局内「顺路留物」FIR 雷达')
+  add(lh, 'span', plan.lootRadar.length + ' 件重点关注', 'badge badge-fir')
+  if (plan.lootRadar.length) {
+    for (const it of plan.lootRadar) {
+      const badges = [[it.slots + '格', '']]
+      if (it.fir) badges.push(['FIR', 'badge-fir'])
+      if (it.craftShortcut) badges.push(['可造:' + it.craftShortcut, 'badge-season'])
+      addLine(lootCard, `${it.name} · ${it.reasons.join(' / ')}`, badges)
+    }
+  } else {
+    add(lootCard, 'p', '当前无紧缺 FIR 需求项。', 'detail-note')
+  }
+
+  const grid3 = add(body, 'div', '', 'agent-grid-2')
+  const nextCard = add(grid3, 'section', '', 'agent-card')
+  add(add(nextCard, 'div', '', 'agent-card-head'), 'h2', '下一步即将解锁任务')
+  if (plan.upcomingTasks.length) {
+    for (const u of plan.upcomingTasks) {
+      addLine(nextCard, `${u.name} (${u.trader})`, [[u.blocker, 'badge-count']])
+    }
+  } else {
+    add(nextCard, 'p', '填入人物等级或勾选已完成任务后，将精准展示下一批即将解锁的关键节点。', 'detail-note')
+  }
+
+  const traderCard = add(grid3, 'section', '', 'agent-card')
+  add(add(traderCard, 'div', '', 'agent-card-head'), 'h2', '商人信任等级（LL）里程碑')
+  for (const m of plan.traderMilestones) {
+    addLine(traderCard, `${m.trader} · ${m.note}`, [
+      ['LL' + m.nextLevel, m.urgent ? 'badge-fir' : 'badge-count'],
+    ])
+  }
+}
+
 function render() {
   $('chat').hidden = tab !== 'chat'
   $('modifiers').hidden = tab !== 'modifiers'
   $('agent').hidden = tab !== 'agent'
-  $('lookup').hidden = tab === 'chat' || tab === 'modifiers' || tab === 'agent'
+  $('planner').hidden = tab !== 'planner'
+  $('lookup').hidden = ['chat', 'modifiers', 'agent', 'planner'].includes(tab)
   $('map').hidden = tab !== 'tasks'
   $('trader').hidden = tab !== 'tasks'
   $('kappaLabel').hidden = tab !== 'tasks'
@@ -848,6 +1124,10 @@ function render() {
     $('progressBtn').setAttribute('aria-expanded', 'false')
   }
 
+  if (tab === 'planner') {
+    renderPlanner()
+    return
+  }
   if (tab === 'modifiers') {
     renderModifiers()
     return
@@ -963,6 +1243,12 @@ for (const b of document.querySelectorAll('[data-tab]'))
 
 for (const id of ['q', 'map', 'trader', 'usage', 'fir', 'kappa', 'season', 'caliber', 'minPen'])
   $(id).oninput = render
+for (const id of ['planLevel', 'planGoal', 'planStyle', 'planMap', 'planTrader', 'planCaliber'])
+  $(id).oninput = renderPlanner
+$('planClearDoneBtn').onclick = () => {
+  adhocDoneTasks.clear()
+  renderPlanner()
+}
 $('routeBtn').onclick = showRouteSummary
 for (const id of ['modQ', 'modType']) $(id).oninput = renderModifiers
 $('modClear').onclick = () => {
@@ -1213,6 +1499,10 @@ $('agentWithToken').oninput = renderClientSnippet
 
 const AGENT_ASKS = [
   {
+    q: '我现在 18 级，独狼稳健冲 Kappa，帮我用 build_pre_raid_plan 推荐下一步最值出击地图和完整战前准备',
+    tag: '自适应选图 + 钥匙/弹药/FIR 雷达',
+  },
+  {
     q: '用 render_visual_guide 帮我生成 PvE 海关 15 级以内进图作战简报，列出必带钥匙和撤离点',
     tag: '进图路线 + Mermaid 流程图',
   },
@@ -1221,16 +1511,17 @@ const AGENT_ASKS = [
     tag: '留卖决策卡 + FIR 制造',
   },
   {
-    q: '帮我拉一张 5.56x45 穿甲天梯表，标出能穿 4 级甲和 5 级甲的弹药及获取途径',
-    tag: '弹药穿甲刻度条',
-  },
-  {
     q: 'PvPS 赛季 2 我想带「Kappa 协议」和「强化安全箱」，有没有互斥？还差多少点数？',
     tag: '47 组互斥校验 + 点数天平',
   },
 ]
 
 const AGENT_PRESETS = [
+  {
+    label: '⚡ 18级冲Kappa战前规划',
+    tool: 'build_pre_raid_plan',
+    args: () => ({ mode, player_level: 18, goal: 'kappa', playstyle: 'solo' }),
+  },
   {
     label: '🧭 海关进图简报',
     tool: 'render_visual_guide',
@@ -1265,6 +1556,12 @@ const AGENT_PRESETS = [
 
 const AGENT_PROMPTS = [
   {
+    name: 'pre_raid_planner',
+    title: '全维度战前与下一步规划',
+    desc: '按等级、进度、目标与风格自动选图，输出钥匙兑换、穿甲配装与 FIR 雷达',
+    args: () => ({ player_level: '18', goal: 'kappa', playstyle: 'solo', mode }),
+  },
+  {
     name: 'raid_prep_brief',
     title: '进图作战简报',
     desc: '按地图汇总任务、必带钥匙、Boss 威胁条与 Mermaid 路线图',
@@ -1291,6 +1588,11 @@ const AGENT_PROMPTS = [
 ]
 
 const AGENT_TOOLS = [
+  {
+    name: 'build_pre_raid_plan',
+    desc: '全维度自适应战前与下一步规划（自动选图 + 进度 DAG + 钥匙兑换 + 弹药 + FIR 雷达）',
+    args: () => ({ mode, player_level: 18, goal: 'kappa', playstyle: 'solo' }),
+  },
   {
     name: 'render_visual_guide',
     desc: '输出可视化行动指引（Mermaid 图 + 穿甲条 + 勾选清单）',
@@ -1406,6 +1708,33 @@ function renderVisualSandbox() {
 
   if (!sc || sc.error) {
     add(vis, 'p', sc?.error || '调用返回错误，请切换至原始 JSON 查看详情。', 'detail-note')
+    return
+  }
+
+  if (!sc.topic && sc.recommendedMap && sc.loadout) {
+    const head = add(vis, 'div', '', 'vis-head')
+    add(head, 'h3', `战前作战规划 · ${sc.recommendedMap}`)
+    add(head, 'span', `${sc.profile.goalLabel} · ${sc.profile.playstyleLabel}`, 'badge badge-count')
+    const grid = add(vis, 'div', '', 'stat-grid')
+    for (const m of sc.metrics || []) {
+      const card = add(grid, 'div', '', 'stat-card')
+      add(card, 'span', m.label, 'stat-label')
+      add(card, 'span', m.value, 'stat-value ' + (m.tone ? 'is-' + m.tone : ''))
+    }
+    const flow = add(vis, 'div', '', 'vis-flow')
+    const col1 = add(flow, 'div', '', 'vis-col')
+    add(col1, 'div', '01 · 战前必带与弹药', 'vis-col-title')
+    for (const k of sc.loadout.keys.slice(0, 4)) add(col1, 'div', '🔑 ' + k.name, 'vis-node')
+    for (const a of sc.loadout.ammoAdvice.recommendations.slice(0, 3)) {
+      add(col1, 'div', `🎯 ${a.caliber.split(' ')[0]} ${a.short || a.name} (穿${a.pen})`, 'vis-node')
+    }
+    const col2 = add(flow, 'div', '', 'vis-col is-center')
+    add(col2, 'div', '02 · 本局优先任务', 'vis-col-title')
+    for (const t of sc.tasks.slice(0, 5)) add(col2, 'div', `${t.name} · ${t.trader}`, 'vis-node')
+    const col3 = add(flow, 'div', '', 'vis-col')
+    add(col3, 'div', '03 · 撤离与局内留物雷达', 'vis-col-title')
+    for (const ex of (sc.mapIntel.pmcExtracts || []).slice(0, 3)) add(col3, 'div', '🚪 ' + ex, 'vis-node')
+    for (const it of (sc.lootRadar || []).slice(0, 3)) add(col3, 'div', '📦 ' + it.name, 'vis-node')
     return
   }
 

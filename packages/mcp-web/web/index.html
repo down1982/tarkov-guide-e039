@@ -37,6 +37,7 @@
 
         <nav class="nav-tabs" aria-label="资料类型">
           <button type="button" data-tab="tasks" aria-pressed="true">任务</button>
+          <button type="button" data-tab="planner" aria-pressed="false">战前规划</button>
           <button type="button" data-tab="items" aria-pressed="false">留物</button>
           <button type="button" data-tab="ammo" aria-pressed="false">弹药</button>
           <button type="button" data-tab="maps" aria-pressed="false">地图</button>
@@ -56,7 +57,7 @@
             >
               <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z" />
             </svg>
-            攻略问答
+            问答
           </button>
         </nav>
 
@@ -183,6 +184,73 @@
         </div>
       </section>
 
+      <section hidden id="planner" class="planner-shell">
+        <div class="planner-bar">
+          <div class="planner-inputs">
+            <input
+              type="number"
+              id="planLevel"
+              min="1"
+              max="79"
+              aria-label="人物等级"
+              placeholder="等级 (如 18)"
+            />
+            <select id="planGoal" aria-label="规划目标">
+              <option value="balanced">目标：综合效率</option>
+              <option value="kappa">目标：冲 Kappa 3×4</option>
+              <option value="leveling">目标：快速冲级解锁</option>
+              <option value="trader_rep">目标：刷商人好感</option>
+              <option value="loot">目标：搜刮与藏身处</option>
+              <option value="season">目标：赛季 UNTAR</option>
+            </select>
+            <select id="planStyle" aria-label="玩法风格">
+              <option value="solo">风格：独狼稳健</option>
+              <option value="squad">风格：组队清图</option>
+              <option value="budget">风格：低配省钱</option>
+              <option value="boss_hunt">风格：冲点刷 Boss</option>
+            </select>
+            <select id="planMap" aria-label="目标地图">
+              <option value="">自动推荐最优地图</option>
+            </select>
+            <select id="planTrader" aria-label="重点商人">
+              <option value="">不限商人</option>
+            </select>
+            <select id="planCaliber" aria-label="偏好口径">
+              <option value="">自动匹配弹药</option>
+            </select>
+          </div>
+          <div class="planner-actions">
+            <span class="copy-wrap">
+              <button
+                type="button"
+                class="action-pill"
+                id="planCopyMdBtn"
+                command="--copy"
+                commandfor="planMdBuf"
+              >
+                复制 Markdown 方案
+              </button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+            <span class="copy-wrap">
+              <button
+                type="button"
+                class="link"
+                id="planCopyPromptBtn"
+                command="--copy"
+                commandfor="planPromptBuf"
+              >
+                复制 Agent 提示词
+              </button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+            <button type="button" hidden id="planClearDoneBtn" class="link">清空临时已勾</button>
+          </div>
+        </div>
+        <pre hidden><code id="planMdBuf"></code><code id="planPromptBuf"></code></pre>
+        <div id="planBody" class="planner-scroll"></div>
+      </section>
+
       <section hidden id="modifiers" class="mod-shell">
         <div class="mod-summary">
           <div class="mod-metrics">
@@ -238,11 +306,14 @@
           <div class="agent-hero">
             <div class="agent-hero-head">
               <div>
-                <div class="chat-eyebrow">REMOTE MCP · 14 只读工具 + 4 可视化 PROMPTS</div>
+                <div class="chat-eyebrow">REMOTE MCP · 15 只读工具 + 5 可视化 PROMPTS</div>
                 <h1>Agent 可视化接入与行动指引</h1>
                 <p class="chat-sub">
-                  不止提供原始 JSON 数据：内置 <code>render_visual_guide</code> 与 4 套标准 MCP
-                  Prompts，自动为你的 AI 客户端生成进图路线图、任务前置拓扑、穿甲刻度天梯与留卖决策卡。
+                  不止提供原始 JSON 数据：内置 <code>build_pre_raid_plan</code> 战前规划引擎、<code
+                    >render_visual_guide</code
+                  >
+                  与 5 套标准 MCP Prompts，自动为你的 AI
+                  客户端生成全维度下一步作战方案、进图路线图、任务前置拓扑、穿甲天梯与留卖决策卡。
                 </p>
               </div>
               <div class="agent-pills">
@@ -263,7 +334,7 @@
               <div class="arch-node is-highlight">
                 <span class="arch-step">02 · 本站边缘 MCP</span>
                 <strong id="agentEndpointBadge">/mcp</strong>
-                <span class="arch-meta">14 只读工具 · 4 指引 Prompts · 可选只读进度过滤</span>
+                <span class="arch-meta">15 只读工具 · 5 指引 Prompts · 战前规划 + 可选只读进度</span>
               </div>
               <span class="arch-arrow" aria-hidden="true">→</span>
               <div class="arch-node">
@@ -374,7 +445,7 @@
 
           <section class="agent-card">
             <div class="agent-card-head">
-              <h2>内置 4 套可视化 Prompts（支持 MCP Prompts 的客户端可直接选）</h2>
+              <h2>内置 5 套可视化 Prompts（支持 MCP Prompts 的客户端可直接选）</h2>
               <span class="badge badge-season">prompts/list · prompts/get</span>
             </div>
             <div id="agentPromptsGrid" class="tool-grid"></div>
@@ -382,7 +453,7 @@
 
           <section class="agent-card">
             <div class="agent-card-head">
-              <h2>14 个只读 MCP 工具能力地图（点任一工具即刻试跑）</h2>
+              <h2>15 个只读 MCP 工具能力地图（点任一工具即刻试跑）</h2>
               <span class="badge">readOnlyHint: true</span>
             </div>
             <div id="agentToolsGrid" class="tool-grid"></div>

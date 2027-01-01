@@ -1,10 +1,20 @@
 const store = require('../../../store')
-const { planRoute } = require('../../../generated/query')
+const loadRecipes = require('../../generated/recipes')
+const { buildPreRaidPlan } = require('../../generated/planner')
+
+const goalOpts = ['balanced', 'kappa', 'leveling', 'trader_rep', 'loot']
+const goalLabels = ['综合效率', '冲 Kappa', '快速冲级', '刷商人', '搜刮留物']
+const styleOpts = ['solo', 'squad', 'budget', 'boss_hunt']
+const styleLabels = ['独狼稳健', '组队清图', '低配省钱', '冲点打Boss']
 
 Page({
   data: {
     mode: 'pve',
     mapName: '',
+    goalLabels,
+    goalIndex: 0,
+    styleLabels,
+    styleIndex: 0,
     summary: '',
     brief: null,
     bossText: '',
@@ -12,6 +22,9 @@ Page({
     transitText: '',
     requiredKeys: [],
     bringItems: [],
+    ammoGuidance: '',
+    ammoList: [],
+    lootRadar: [],
     tasks: [],
   },
   onLoad(opts) {
@@ -22,49 +35,54 @@ Page({
     const season = opts.season === '1'
     if (!mapName) return wx.navigateBack()
     this.opts = { mode, mapName, trader, kappa, season }
+    this.setData({ goalIndex: kappa ? 1 : 0 })
     this.render()
   },
   onShow() {
     if (this.opts) this.render()
   },
+  pickOpt(e) {
+    const field = e.currentTarget.dataset.field
+    this.setData({ [field]: Number(e.detail.value) })
+    this.render()
+  },
   render() {
-    const { mode, mapName, trader, kappa, season } = this.opts
-    const db = store.load(mode)
-    const plan = planRoute(db, {
+    const { mode, mapName, trader } = this.opts
+    const coreDb = store.load(mode)
+    const { crafts, barters } = loadRecipes(mode)
+    const fullDb = Object.assign({}, coreDb, { crafts, barters })
+    const goal = goalOpts[this.data.goalIndex] || 'balanced'
+    const playstyle = styleOpts[this.data.styleIndex] || 'solo'
+    const plan = buildPreRaidPlan(fullDb, {
+      mode,
       map: mapName,
-      trader,
-      kappa_only: kappa,
-      season_only: mode === 'pvps' && season,
-      limit: 30,
+      focus_trader: trader || undefined,
+      goal,
+      playstyle,
+      limit: 12,
     })
-    const route = plan.routes[0]
-    if (!route) {
-      this.setData({
-        mode,
-        mapName,
-        summary: '当前筛选条件下该地图没有未完成任务。',
-        brief: null,
-        requiredKeys: [],
-        bringItems: [],
-        tasks: [],
-      })
-      return
-    }
-    const b = route.mapBrief
+    const b = plan.mapIntel
     this.setData({
       mode,
       mapName,
-      summary:
-        `命中 ${plan.totalMatched} 个任务（展示前 ${plan.included} 个），含 Kappa 必需 ${route.kappaCount} 个` +
-        (route.seasonCount ? `、赛季专属 ${route.seasonCount} 个。` : '。'),
-      brief: b,
+      summary: `已综合本地进度规划 ${plan.tasks.length} 个优先任务 · 必带 ${plan.loadout.keys.length} 把钥匙 · 推荐穿甲 ≥ ${plan.loadout.ammoAdvice.targetPen}`,
+      brief: b && b.duration ? b : null,
       bossText:
         b && b.bosses.length ? b.bosses.map((x) => x.name + ' ' + x.chance + '%').join(' · ') : '无固定 Boss',
       extractText: b && b.pmcExtracts.length ? b.pmcExtracts.join(' · ') : '以局内提示为准',
       transitText: b && b.transits.length ? b.transits.join(' · ') : '',
-      requiredKeys: route.requiredKeys,
-      bringItems: route.bringItems,
-      tasks: route.tasks,
+      requiredKeys: plan.loadout.keys.map((k) => k.name + (k.barter ? '（' + k.barter + '）' : '')),
+      bringItems: plan.loadout.bringItems.map((x) => x.name + ' ×' + x.count),
+      ammoGuidance: plan.loadout.ammoAdvice.guidance,
+      ammoList: plan.loadout.ammoAdvice.recommendations.slice(0, 4).map((a) => ({
+        name: (a.short || a.name) + ' (' + a.caliber + ')',
+        meta: '穿甲 ' + a.pen + ' · ' + a.armorClass + (a.craft ? ' · 可造' : a.barter ? ' · 可换' : ''),
+      })),
+      lootRadar: plan.lootRadar.slice(0, 5).map((x) => ({
+        name: x.name,
+        meta: x.reasons.join(' / ') + (x.craftShortcut ? ' · 可造:' + x.craftShortcut : ''),
+      })),
+      tasks: plan.tasks,
     })
   },
   openTask(e) {
@@ -88,7 +106,7 @@ Page({
       .filter(Boolean)
       .join('&')
     return {
-      title: `塔科夫 ${d.mapName} 进图路线（${d.requiredKeys.length} 把钥匙 · ${d.tasks.length} 任务）`,
+      title: `塔科夫 ${d.mapName} 战前规划（${d.requiredKeys.length} 把钥匙 · ${d.tasks.length} 任务）`,
       path: '/sub/pages/route/index?' + q,
     }
   },

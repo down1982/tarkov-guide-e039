@@ -70,10 +70,17 @@ test('MCP rejects invalid origin, protocol, mode, unknown tools and oversized in
     params: { name: 'render_visual_guide', arguments: { topic: 'bad_topic' } },
   }
   assert.equal((await (await send('/mcp', badVisual)).json()).error.code, -32602)
+  const badPlan = {
+    jsonrpc: '2.0',
+    method: 'tools/call',
+    id: 7,
+    params: { name: 'build_pre_raid_plan', arguments: { goal: 'bad_goal' } },
+  }
+  assert.equal((await (await send('/mcp', badPlan)).json()).error.code, -32602)
   const badPrompt = {
     jsonrpc: '2.0',
     method: 'prompts/get',
-    id: 7,
+    id: 8,
     params: { name: 'unknown_prompt' },
   }
   assert.equal((await (await send('/mcp', badPrompt)).json()).error.code, -32602)
@@ -297,6 +304,22 @@ test('TarkovTracker read-only progress filters MCP & API per-request without pol
   const wbLevels = (await mcpHideout.json()).result.structuredContent.results[0].levels.map((l) => l.level)
   assert(!wbLevels.includes(1) && !wbLevels.includes(2) && wbLevels.includes(3))
 
+  const mcpPlan = await callTracked(
+    '/mcp',
+    {
+      jsonrpc: '2.0',
+      id: 13,
+      method: 'tools/call',
+      params: { name: 'build_pre_raid_plan', arguments: { mode: 'pve', goal: 'kappa' } },
+    },
+    { 'X-TarkovTracker-Token': 'PVE_validtoken12345' }
+  )
+  assert.equal(mcpPlan.headers.get('Cache-Control'), 'no-store')
+  const planContent = (await mcpPlan.json()).result.structuredContent
+  assert.equal(planContent.profile.playerLevel, 45)
+  assert.equal(planContent.profile.exactProgressUsed, true)
+  assert.equal(planContent.profile.completedTasksCount, 1)
+
   // Subsequent anonymous MCP request still sees full unmodified 44 collector items
   const mcpPlain = await callTracked('/mcp', {
     jsonrpc: '2.0',
@@ -358,7 +381,7 @@ test('node self-host server supports subpath reverse proxy, base href injection,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     })
     assert.equal(mcpOk.status, 200)
-    assert.equal((await mcpOk.json()).result.tools.length, 14)
+    assert.equal((await mcpOk.json()).result.tools.length, 15)
 
     const promptsRes = await fetch(base + '/tarkov-guide/mcp', {
       method: 'POST',
@@ -371,7 +394,7 @@ test('node self-host server supports subpath reverse proxy, base href injection,
       body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'prompts/list' }),
     })
     assert.equal(promptsRes.status, 200)
-    assert.equal((await promptsRes.json()).result.prompts.length, 4)
+    assert.equal((await promptsRes.json()).result.prompts.length, 5)
 
     const mcpEvil = await fetch(base + '/tarkov-guide/mcp', {
       method: 'POST',

@@ -328,7 +328,15 @@ for (const name of ['query', 'progress']) {
     outfile: local + name + '.js',
   })
 }
-for (const name of ['query', 'context'])
+await build({
+  entryPoints: ['packages/shared/planner.js'],
+  bundle: true,
+  format: 'cjs',
+  platform: 'neutral',
+  target: 'es2018',
+  outfile: subGen + 'planner.js',
+})
+for (const name of ['query', 'context', 'planner'])
   copyFileSync('packages/shared/' + name + '.js', cloud + 'guide/' + name + '.js')
 
 console.log(
