@@ -33,7 +33,19 @@ async function load(mode, key) {
   }
 }
 const guides = await readGuides()
-const files = { tasks: {}, hideout: {}, items: {}, 'search-index': {}, guides }
+const files = {
+  tasks: {},
+  hideout: {},
+  items: {},
+  maps: {},
+  ammo: {},
+  traders: {},
+  prestige: {},
+  crafts: {},
+  barters: {},
+  'search-index': {},
+  guides,
+}
 const stats = {}
 const permanent = new Set()
 let seasonModifiers = null
@@ -47,6 +59,14 @@ for (const mode of modes) {
       })
     )
   }
+  await Promise.all([
+    load(mode, 'crafts').then((d) => {
+      raw.crafts = d
+    }),
+    load(mode, 'barters').then((d) => {
+      raw.barters = d
+    }),
+  ])
   if (mode === 'pvps') {
     const [seasonRaw, seasonZh, seasonEn] = await Promise.all([
       load('pvps', 'season'),
@@ -56,10 +76,20 @@ for (const mode of modes) {
     seasonModifiers = normalizeSeason(seasonRaw, seasonZh, seasonEn)
   }
   if (mode !== 'pvps') for (const id of Object.keys(raw.tasks.tasks)) permanent.add(id)
-  const { tasks, items, hideout, index } = normalize(mode, raw, permanent)
+  const { tasks, items, hideout, maps, ammo, traders, prestige, crafts, barters, index } = normalize(
+    mode,
+    raw,
+    permanent
+  )
   files.tasks[mode] = tasks
   files.items[mode] = items
   files.hideout[mode] = hideout
+  files.maps[mode] = maps
+  files.ammo[mode] = ammo
+  files.traders[mode] = traders
+  files.prestige[mode] = prestige
+  files.crafts[mode] = crafts
+  files.barters[mode] = barters
   files['search-index'][mode] = index
   stats[mode] = {
     tasks: tasks.length,
@@ -68,6 +98,12 @@ for (const mode of modes) {
     season: tasks.filter((t) => t.season).length,
     items: items.length,
     hideout: hideout.length,
+    maps: maps.length,
+    ammo: ammo.length,
+    traders: traders.length,
+    prestige: prestige.length,
+    crafts: crafts.length,
+    barters: barters.length,
   }
   console.log(mode, stats[mode])
 }

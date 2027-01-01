@@ -51,7 +51,30 @@ function retrieve(db, question) {
       const score = Math.max(0, ...aliases.filter(Boolean).map(relevance))
       if (!score) continue
       let body
-      if (kind === 'guides') body = row.sections.map((s) => s.heading + ' ' + s.text).join('\n')
+      if (kind === 'guides') {
+        const grams = []
+        for (let i = 0; i < q.length - 1; i++) {
+          const g = q.slice(i, i + 2)
+          if (/[\u3400-\u9fff]{2}/.test(g)) grams.push(g)
+        }
+        const enWords = words
+          .trim()
+          .split(/\s+/)
+          .filter((w) => w.length >= 3)
+        const secScore = (s) => {
+          const h = normalize(s.heading)
+          const t = normalize(s.text)
+          let n = 0
+          for (const g of grams) n += (h.includes(g) ? 3 : 0) + (t.includes(g) ? 1 : 0)
+          for (const w of enWords) n += (h.includes(w) ? 3 : 0) + (t.includes(w) ? 1 : 0)
+          return n
+        }
+        body = row.sections
+          .map((s, idx) => ({ s, idx, sc: secScore(s) }))
+          .sort((a, b) => b.sc - a.sc || a.idx - b.idx)
+          .map(({ s }) => s.heading + ' ' + s.text)
+          .join('\n')
+      }
       if (kind === 'tasks')
         body = [
           row.trader,
@@ -114,6 +137,43 @@ function retrieve(db, question) {
         .join(' ')
       ranked.push({ title: '赛季 2 个人词条 · ' + p.name, score: score + 2, body: clip(body, 800) })
     }
+  }
+  for (const m of db.maps || []) {
+    const score = Math.max(0, ...[m.name, m.slug, ...(m.bosses || []).map((b) => b.name)].map(relevance))
+    if (!score) continue
+    const body = [
+      m.duration ? '战局 ' + m.duration + ' 分钟' : '',
+      m.players ? '玩家 ' + m.players : '',
+      m.bosses?.length
+        ? 'Boss：' + m.bosses.map((b) => b.name + '(' + b.chance + '%)').join('、')
+        : '无固定 Boss',
+      m.extracts?.length
+        ? 'PMC/共享撤离点：' +
+          m.extracts
+            .filter((e) => e.faction !== 'scav')
+            .map((e) => e.name)
+            .join('、')
+        : '',
+      m.transits?.length ? '可转移至：' + m.transits.join('、') : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    ranked.push({ title: '地图情报 · ' + m.name, score, body: clip(body, 900) })
+  }
+  for (const a of db.ammo || []) {
+    const score = Math.max(0, ...[a.name, a.short, a.slug].filter(Boolean).map(relevance))
+    if (!score) continue
+    const body = [
+      '口径 ' + a.caliber,
+      '穿甲 ' + a.pen,
+      '肉伤 ' + (a.pellets ? a.dmg + '×' + a.pellets : a.dmg),
+      '护甲伤害 ' + a.armorDmg + '%',
+      a.speed ? '初速 ' + a.speed + 'm/s' : '',
+      a.flea ? '跳蚤约 ' + a.flea + ' ₽' : a.noFlea ? '禁跳蚤' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    ranked.push({ title: '弹药 · ' + a.name, score: score + 1, body: clip(body, 600) })
   }
   return ranked.sort((a, b) => b.score - a.score).slice(0, 4)
 }

@@ -49,6 +49,20 @@ test('MCP rejects invalid origin, protocol, mode, unknown tools and oversized in
     params: { name: 'get_s2_modifiers', arguments: { filter_type: 'invalid' } },
   }
   assert.equal((await (await send('/mcp', badMod)).json()).error.code, -32602)
+  const badAmmo = {
+    jsonrpc: '2.0',
+    method: 'tools/call',
+    id: 4,
+    params: { name: 'search_ammo', arguments: { min_pen: 999 } },
+  }
+  assert.equal((await (await send('/mcp', badAmmo)).json()).error.code, -32602)
+  const badCraft = {
+    jsonrpc: '2.0',
+    method: 'tools/call',
+    id: 5,
+    params: { name: 'search_crafts', arguments: { role: 'bad' } },
+  }
+  assert.equal((await (await send('/mcp', badCraft)).json()).error.code, -32602)
 })
 test('mode-specific guide search, shared FIR filter and transitive chain', () => {
   assert.equal(shared.query(db, 'search_items', { usage: 'collector', fir_only: true }).total, 44)
@@ -330,7 +344,7 @@ test('node self-host server supports subpath reverse proxy, base href injection,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     })
     assert.equal(mcpOk.status, 200)
-    assert.equal((await mcpOk.json()).result.tools.length, 8)
+    assert.equal((await mcpOk.json()).result.tools.length, 13)
 
     const mcpEvil = await fetch(base + '/tarkov-guide/mcp', {
       method: 'POST',

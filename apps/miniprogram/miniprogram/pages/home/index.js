@@ -1,10 +1,18 @@
 const store = require('../../store')
-const { search, keepAdvice, evaluateModifiers, randomizeModifiers } = require('../../generated/query')
+const {
+  search,
+  keepAdvice,
+  evaluateModifiers,
+  randomizeModifiers,
+  searchAmmo,
+  getMapInfo,
+} = require('../../generated/query')
 const config = require('../../config')
 const modes = ['pve', 'pvp', 'pvps']
-const kinds = ['tasks', 'items', 'hideout', 'guides']
-const usages = ['', 'task', 'hideout', 'collector']
+const kinds = ['tasks', 'items', 'hideout', 'guides', 'modifiers', 'ammo', 'maps']
+const usages = ['', 'task', 'hideout', 'collector', 'key', 'loot']
 const modFilterValues = ['all', 'positive', 'negative', 'global']
+const minPenValues = [0, 30, 40, 50, 60]
 
 function fmtShortRub(value) {
   if (!value) return ''
@@ -16,7 +24,7 @@ function fmtShortRub(value) {
 Page({
   data: {
     modes: ['PvE', 'PvP', 'PvPS'],
-    tabs: ['任务', '留物', '藏身处', '攻略', '词条'],
+    tabs: ['任务', '留物', '藏身处', '攻略', '词条', '弹药', '地图'],
     mode: 0,
     tab: 0,
     query: '',
@@ -24,11 +32,15 @@ Page({
     mapIndex: 0,
     traders: ['全部商人'],
     traderIndex: 0,
+    calibers: ['全部口径'],
+    caliberIndex: 0,
+    minPens: ['全部穿甲', '穿甲≥30', '穿甲≥40', '穿甲≥50', '穿甲≥60'],
+    minPenIndex: 0,
     kappa: false,
     season: false,
     fir: false,
     usage: 0,
-    usages: ['全部用途', '任务', '藏身处', '收藏家'],
+    usages: ['全部用途', '任务', '藏身处', '收藏家', '任务钥匙', '高价/装备'],
     modTypes: ['全部词条', '正面 (31)', '负面 (25)', '全局 (6)'],
     modTypeIndex: 0,
     modSelected: [],
@@ -64,7 +76,12 @@ Page({
       Array.from(new Set(db.tasks.flatMap((t) => t.maps || []))).sort((a, b) => a.localeCompare(b, 'zh-CN'))
     )
     const traders = ['全部商人'].concat(Array.from(new Set(db.tasks.map((t) => t.trader).filter(Boolean))))
-    this.setData({ maps, traders, mapIndex: 0, traderIndex: 0 })
+    const calibers = ['全部口径'].concat(
+      Array.from(new Set((db.ammo || []).map((a) => a.caliber).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'en')
+      )
+    )
+    this.setData({ maps, traders, calibers, mapIndex: 0, traderIndex: 0, caliberIndex: 0 })
   },
   renderModifiers(db) {
     const d = this.data
@@ -115,15 +132,39 @@ Page({
       this.renderModifiers(db)
       return
     }
-    this.matches = search(db, kinds[d.tab], {
-      query: d.query,
-      map: d.tab === 0 && d.mapIndex > 0 ? d.maps[d.mapIndex] : '',
-      trader: d.tab === 0 && d.traderIndex > 0 ? d.traders[d.traderIndex] : '',
-      kappa_only: d.kappa,
-      season_only: d.mode === 2 && d.season,
-      fir_only: d.fir,
-      usage: usages[d.usage],
-    })
+    if (d.tab === 5) {
+      this.matches = searchAmmo(db, {
+        query: d.query,
+        caliber: d.caliberIndex > 0 ? d.calibers[d.caliberIndex] : '',
+        min_pen: minPenValues[d.minPenIndex] || 0,
+        limit: 300,
+      }).results
+    } else if (d.tab === 6) {
+      const q = (d.query || '').trim()
+      if (!q) {
+        this.matches = db.maps || []
+      } else {
+        const seen = new Set()
+        const combined = []
+        for (const m of [...getMapInfo(db, { map: q }).results, ...getMapInfo(db, { boss: q }).results]) {
+          if (!seen.has(m.id)) {
+            seen.add(m.id)
+            combined.push(m)
+          }
+        }
+        this.matches = combined
+      }
+    } else {
+      this.matches = search(db, kinds[d.tab], {
+        query: d.query,
+        map: d.tab === 0 && d.mapIndex > 0 ? d.maps[d.mapIndex] : '',
+        trader: d.tab === 0 && d.traderIndex > 0 ? d.traders[d.traderIndex] : '',
+        kappa_only: d.kappa,
+        season_only: d.mode === 2 && d.season,
+        fir_only: d.fir,
+        usage: usages[d.usage],
+      })
+    }
     this.setData({ total: this.matches.length, version: db.manifest.gameVersion })
     this.more(0)
   },
@@ -157,6 +198,26 @@ Page({
           meta: [r.short, adv.slots + ' 格', rate].filter(Boolean).join(' · '),
           tag: adv.verdict,
           tagTone: adv.priority === 'critical' ? 'badge-gold' : adv.priority === 'high' ? 'badge-green' : '',
+        }
+      }
+      if (typeof r.pen === 'number' && r.caliber) {
+        const dmg = r.pellets ? r.dmg + '×' + r.pellets : String(r.dmg)
+        return {
+          id: r.id,
+          name: r.name,
+          meta: r.caliber + ' · 肉伤 ' + dmg + ' · ' + r.speed + 'm/s',
+          tag: '穿甲 ' + r.pen + ' · ' + r.armorClass,
+          tagTone: r.pen >= 50 ? 'badge-gold' : r.pen >= 40 ? 'badge-green' : '',
+        }
+      }
+      if (r.extracts && r.bosses) {
+        const top = r.bosses[0]
+        return {
+          id: r.id,
+          name: r.name,
+          meta: r.duration + ' 分钟 · ' + r.players + ' 人 · 撤离点 ' + r.extracts.length,
+          tag: top ? top.name + ' ' + top.chance + '%' : '',
+          tagTone: top && top.chance >= 100 ? 'badge-rose' : 'badge-gold',
         }
       }
       return {
@@ -203,7 +264,14 @@ Page({
   },
   input(e) {
     const field = e.currentTarget.dataset.field
-    const numeric = ['usage', 'mapIndex', 'traderIndex', 'modTypeIndex'].includes(field)
+    const numeric = [
+      'usage',
+      'mapIndex',
+      'traderIndex',
+      'modTypeIndex',
+      'caliberIndex',
+      'minPenIndex',
+    ].includes(field)
     this.setData({ [field]: numeric ? Number(e.detail.value) : e.detail.value })
     this.render()
   },

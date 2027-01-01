@@ -9,6 +9,11 @@ const tools = [
   'search_guides',
   'plan_map_route',
   'get_s2_modifiers',
+  'get_map_info',
+  'search_ammo',
+  'search_crafts',
+  'search_barters',
+  'get_traders_and_prestige',
 ]
 
 function createGuide(cloud, env) {
@@ -48,12 +53,26 @@ function createGuide(cloud, env) {
         )
           return { error: '查询无效' }
         const q = typeof event.query === 'string' ? event.query : ''
+        const safeStr = (v) => (typeof v === 'string' && v.length <= 120 ? v : undefined)
+        const minPen =
+          Number.isInteger(event.min_pen) && event.min_pen >= 0 && event.min_pen <= 100
+            ? event.min_pen
+            : undefined
         return query(db, event.tool, {
           query: q,
-          map: event.map || (event.tool === 'plan_map_route' ? q : undefined),
+          map:
+            safeStr(event.map) || (['plan_map_route', 'get_map_info'].includes(event.tool) ? q : undefined),
+          boss: safeStr(event.boss),
+          caliber: safeStr(event.caliber),
+          min_pen: minPen,
+          trader: safeStr(event.trader) || (event.tool === 'get_traders_and_prestige' ? q : undefined),
+          role: ['any', 'input', 'output'].includes(event.role) ? event.role : undefined,
+          usage: ['task', 'hideout', 'collector', 'key', 'loot'].includes(event.usage)
+            ? event.usage
+            : undefined,
           filter_type: event.filter_type,
           selected: Array.isArray(event.selected) ? event.selected.slice(0, 25) : undefined,
-          station: q,
+          station: safeStr(event.station) || (event.tool === 'get_hideout_requirements' ? q : undefined),
           task_id_or_name: q,
           fir_only: event.fir_only === true,
           kappa_only: event.kappa_only === true,

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>Tarkov Guide · 逃离塔科夫行动手册</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="stylesheet" href="./style.css" />
     <script defer src="./app.js"></script>
   </head>
@@ -15,17 +16,7 @@
         <div class="topbar-left">
           <div class="brand">
             <span class="brand-mark" aria-hidden="true">
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-              >
-                <polygon points="12 2 22 12 12 22 2 12" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
+              <img src="./icon.svg" width="28" height="28" alt="" decoding="async" />
             </span>
             <span class="brand-title">Tarkov Guide</span>
             <span class="brand-id">e039</span>
@@ -47,6 +38,8 @@
         <nav class="nav-tabs" aria-label="资料类型">
           <button type="button" data-tab="tasks" aria-pressed="true">任务</button>
           <button type="button" data-tab="items" aria-pressed="false">留物</button>
+          <button type="button" data-tab="ammo" aria-pressed="false">弹药</button>
+          <button type="button" data-tab="maps" aria-pressed="false">地图</button>
           <button type="button" data-tab="hideout" aria-pressed="false">藏身处</button>
           <button type="button" data-tab="guides" aria-pressed="false">攻略</button>
           <button type="button" data-tab="modifiers" aria-pressed="false">词条</button>
@@ -119,11 +112,23 @@
               <option value="task">任务</option>
               <option value="collector">收藏家</option>
               <option value="hideout">藏身处</option>
+              <option value="key">任务钥匙</option>
+              <option value="loot">高价/装备</option>
             </select>
             <label hidden id="firLabel" class="check-pill">
               <input id="fir" type="checkbox" />
               <span>仅 FIR</span>
             </label>
+            <select id="caliber" hidden aria-label="口径筛选">
+              <option value="">全部口径</option>
+            </select>
+            <select id="minPen" hidden aria-label="最低穿甲">
+              <option value="0">全部穿甲</option>
+              <option value="30">穿甲 ≥ 30（3级甲）</option>
+              <option value="40">穿甲 ≥ 40（4级甲）</option>
+              <option value="50">穿甲 ≥ 50（5级甲）</option>
+              <option value="60">穿甲 ≥ 60（6级甲）</option>
+            </select>
             <button type="button" hidden id="routeBtn" class="action-pill">本图路线汇总</button>
             <button type="button" id="progressBtn" class="link" aria-expanded="false">进度过滤</button>
           </div>

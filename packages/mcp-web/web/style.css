@@ -190,9 +190,14 @@ code,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-2);
-  border: 1px solid var(--accent-border);
-  color: var(--accent);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.brand-mark img {
+  display: block;
+  width: 28px;
+  height: 28px;
 }
 
 .brand-id {
@@ -266,20 +271,20 @@ code,
 .nav-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .nav-tabs button {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  padding: 16px 12px;
-  font-size: 13.5px;
+  padding: 16px 9px;
+  font-size: 13px;
   font-weight: 550;
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
   transition: color 0.14s ease;
 }
@@ -771,6 +776,51 @@ code,
   border: 1px solid rgba(129, 140, 248, 0.25);
   color: #c7d2fe;
   font-size: 12.5px;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.stat-card {
+  padding: 10px 12px;
+  background: rgba(13, 16, 20, 0.48);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.stat-value {
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.stat-value.is-accent {
+  color: var(--accent);
+}
+
+.stat-value.is-emerald {
+  color: var(--emerald);
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
 }
 
 .line {
@@ -1377,8 +1427,9 @@ button.mod-card:hover:not(:disabled) {
     padding-top: 2px;
     overflow-x: auto;
     scroll-snap-type: inline proximity;
+    scroll-padding-inline: 12px;
     scrollbar-width: none;
-    justify-content: space-between;
+    justify-content: flex-start;
   }
 
   .nav-tabs::-webkit-scrollbar {

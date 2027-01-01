@@ -1,6 +1,6 @@
 # Tarkov Guide e039
 
-> EFT 1.4 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议、多任务按图路线聚合及赛季 2 词条互斥校验。
+> EFT 1.4 全维度中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。覆盖任务/前置/钥匙、全核心物品物价与留卖建议、藏身处设施与 FIR 制造、商人 LL1–LL4 门槛与兑换、地图 Boss/撤离/转移、弹药穿甲肉伤、声望转生及赛季 2 词条互斥校验。
 
 ## 数据集
 
@@ -8,6 +8,12 @@
 - [tasks](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/tasks.json)
 - [items](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/items.json)
 - [hideout](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/hideout.json)
+- [maps](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/maps.json)
+- [ammo](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/ammo.json)
+- [traders](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/traders.json)
+- [prestige](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/prestige.json)
+- [crafts](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/crafts.json)
+- [barters](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/barters.json)
 - [search-index](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/search-index.json)
 - [guides](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/guides.json)
 - [season-modifiers](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/generated/season-modifiers.json)
@@ -15,7 +21,7 @@
 
 ## 攻略
 
-- [新图「末路」· 进入与撤离速查](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/end-of-the-line-map.md) 1.4.0
+- [新图「末路」· 解锁与撤离速查](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/end-of-the-line-map.md) 1.4.0
 - [Kappa 安全箱 · 3×4 门槛](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/kappa-requirements.md) 1.4.0
 - [PvE 开荒 · 第一趟带什么](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/pve-getting-started.md) 1.4.0
 - [赛季 2 · UNTAR 检查点与词条规则](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/season2-untar-control.md) 1.4.0
@@ -24,4 +30,4 @@
 ## Remote MCP（公开只读）
 
 - 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）
-- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`
+- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`

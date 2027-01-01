@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="40" x2="448" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#19212c" />
+      <stop offset="55%" stop-color="#11161e" />
+      <stop offset="100%" stop-color="#0b0e13" />
+    </linearGradient>
+    <linearGradient id="gold" x1="120" y1="100" x2="392" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e3cca0" />
+      <stop offset="50%" stop-color="#cbb27c" />
+      <stop offset="100%" stop-color="#9e8554" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#cbb27c" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#cbb27c" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded dark-slate tactical chassis -->
+  <rect x="20" y="20" width="472" height="472" rx="108" fill="url(#bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="108" stroke="url(#gold)" stroke-opacity="0.42" stroke-width="6" />
+  <rect x="40" y="40" width="432" height="432" rx="90" stroke="#94a3b8" stroke-opacity="0.14" stroke-width="2" />
+  <rect x="20" y="20" width="472" height="472" rx="108" fill="url(#glow)" />
+
+  <!-- Corner tactical bracket ticks -->
+  <path d="M98 134V108C98 102.5 102.5 98 108 98H134" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round" />
+  <path d="M378 98H404C409.5 98 414 102.5 414 108V134" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round" />
+  <path d="M98 378V404C98 409.5 102.5 414 108 414H134" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round" />
+  <path d="M378 414H404C409.5 414 414 409.5 414 404V378" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="5" stroke-linecap="round" />
+
+  <!-- Subtle rangefinder ring -->
+  <circle cx="256" cy="256" r="146" stroke="#94a3b8" stroke-opacity="0.18" stroke-width="3" stroke-dasharray="10 14" />
+
+  <!-- Outer tactical extraction diamond (4 precision segments) -->
+  <path d="M256 90L422 256L256 422L90 256Z" stroke="url(#gold)" stroke-width="14" stroke-linejoin="round" />
+  <path d="M256 132L380 256L256 380L132 256Z" stroke="#cbb27c" stroke-opacity="0.28" stroke-width="3" stroke-linejoin="round" />
+
+  <!-- Cardinal compass crosshair lines -->
+  <path d="M256 64V152M256 360V448M64 256H152M360 256H448" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" />
+
+  <!-- Precision center reticle & faceted Kappa core -->
+  <circle cx="256" cy="256" r="54" fill="#121822" stroke="url(#gold)" stroke-width="10" />
+  <path d="M256 224L288 256L256 288L224 256Z" fill="url(#gold)" />
+  <circle cx="256" cy="256" r="8" fill="#0d1014" />
+
+  <!-- Restrained emerald radio / FIR beacon indicator -->
+  <circle cx="364" cy="148" r="15" fill="#34d399" fill-opacity="0.22" />
+  <circle cx="364" cy="148" r="8" fill="#34d399" />
+</svg>

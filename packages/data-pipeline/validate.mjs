@@ -40,13 +40,25 @@ export function buildLinks(m) {
     '',
     '> EFT ' +
       m.gameVersion +
-      ' 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议、多任务按图路线聚合及赛季 2 词条互斥校验。',
+      ' 全维度中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。覆盖任务/前置/钥匙、全核心物品物价与留卖建议、藏身处设施与 FIR 制造、商人 LL1–LL4 门槛与兑换、地图 Boss/撤离/转移、弹药穿甲肉伤、声望转生及赛季 2 词条互斥校验。',
     '',
     '## 数据集',
     '',
-    ...['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides', 'season-modifiers'].map(
-      (n) => '- [' + n + '](' + root + 'generated/' + n + '.json)'
-    ),
+    ...[
+      'manifest',
+      'tasks',
+      'items',
+      'hideout',
+      'maps',
+      'ammo',
+      'traders',
+      'prestige',
+      'crafts',
+      'barters',
+      'search-index',
+      'guides',
+      'season-modifiers',
+    ].map((n) => '- [' + n + '](' + root + 'generated/' + n + '.json)'),
     '- [aliases_zh](' + root + 'aliases_zh.json)',
     '',
     '## 攻略',
@@ -56,7 +68,7 @@ export function buildLinks(m) {
     '## Remote MCP（公开只读）',
     '',
     '- 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）',
-    '- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`',
+    '- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`',
     '',
   ].join('\n')
 }
@@ -90,12 +102,34 @@ export function validate(data) {
   for (const mode of ['pve', 'pvp', 'pvps']) {
     const tasks = data.tasks[mode],
       items = data.items[mode],
-      stations = data.hideout[mode]
+      stations = data.hideout[mode],
+      maps = data.maps[mode],
+      ammo = data.ammo[mode],
+      traders = data.traders[mode],
+      prestige = data.prestige[mode],
+      crafts = data.crafts[mode],
+      barters = data.barters[mode]
     const stats = manifest.modes[mode]
-    assert(stats.upstream >= 400 && items.length > 300 && stations.length >= 25, mode + ' incomplete')
+    assert(
+      stats.upstream >= 400 &&
+        items.length > 1200 &&
+        stations.length >= 25 &&
+        maps.length >= 15 &&
+        ammo.length >= 150 &&
+        traders.length >= 8 &&
+        crafts.length >= 150 &&
+        barters.length >= 300,
+      mode + ' incomplete'
+    )
     assert.equal(stats.tasks, tasks.length)
     assert.equal(stats.items, items.length)
     assert.equal(stats.hideout, stations.length)
+    assert.equal(stats.maps, maps.length)
+    assert.equal(stats.ammo, ammo.length)
+    assert.equal(stats.traders, traders.length)
+    assert.equal(stats.prestige, prestige.length)
+    assert.equal(stats.crafts, crafts.length)
+    assert.equal(stats.barters, barters.length)
     const ids = (rows) => new Set(rows.map((x) => x.id))
     const taskIds = ids(tasks),
       itemIds = ids(items),
@@ -119,13 +153,24 @@ export function validate(data) {
     }
     for (const i of items) {
       assert(
-        i.uses.length &&
+        (i.uses.length > 0 || i.loot === true) &&
           i.uses.every((u) => (u.usage === 'hideout' ? stationIds.has(u.id) : taskIds.has(u.id))),
         i.id
       )
       assert(Number.isInteger(i.slots) && i.slots >= 1, mode + ' slots ' + i.id)
       assert(i.flea === null || (Number.isInteger(i.flea) && i.flea > 0), mode + ' flea ' + i.id)
       if (i.trader) assert(i.trader.name && Number.isInteger(i.trader.price) && i.trader.price > 0, i.id)
+    }
+    const eolMap = maps.find((m) => m.slug === 'end-of-the-line')
+    assert(
+      eolMap && eolMap.bosses.some((b) => /povodyr/i.test(b.name)),
+      mode + ' missing End of the Line map/boss'
+    )
+    for (const a of ammo) {
+      assert(
+        a.id && a.name && a.caliber && Number.isInteger(a.dmg) && Number.isInteger(a.pen),
+        mode + ' ammo ' + a.id
+      )
     }
     const collector = tasks.find((t) => t.slug === 'collector')
     assert(

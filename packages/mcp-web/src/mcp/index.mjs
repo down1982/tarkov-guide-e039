@@ -42,13 +42,17 @@ const tools = [
     { mode, task_id_or_name: string },
     ['task_id_or_name']
   ),
-  tool('search_items', '查留物、用途 FIR 条件及本模式跳蚤/商人参考价与留卖建议（支持中文黑话）', {
-    mode,
-    query: string,
-    fir_only: boolean,
-    usage: { type: 'string', enum: ['task', 'hideout', 'collector'] },
-    ...paging,
-  }),
+  tool(
+    'search_items',
+    '查留物/钥匙/护甲/容器/高价战利品的用途 FIR 条件、战斗属性、跳蚤/商人参考价与留卖建议（支持中文黑话）',
+    {
+      mode,
+      query: string,
+      fir_only: boolean,
+      usage: { type: 'string', enum: ['task', 'hideout', 'collector', 'key', 'loot'] },
+      ...paging,
+    }
+  ),
   tool('get_hideout_requirements', '查设施各等级材料及前置设施', {
     mode,
     station: string,
@@ -80,6 +84,40 @@ const tools = [
       selected: { type: 'array', items: string, maxItems: 25 },
     }
   ),
+  tool(
+    'get_map_info',
+    '查各张地图的战局时长、玩家数、Boss 刷新率（含三狗/导游等黑话）、PMC/Scav 撤离点与转图通道',
+    {
+      mode,
+      map: string,
+      boss: string,
+    }
+  ),
+  tool('search_ammo', '查 200+ 种弹药口径、肉伤、穿甲值、甲伤、初速、曳光、穿甲分级与跳蚤/商人参考价', {
+    mode,
+    query: string,
+    caliber: string,
+    min_pen: { type: 'integer', minimum: 0, maximum: 100 },
+    ...paging,
+  }),
+  tool('search_crafts', '查藏身处 FIR 制造配方（可按产出物、消耗材料或工作台设施筛选）', {
+    mode,
+    query: string,
+    station: string,
+    role: { type: 'string', enum: ['any', 'input', 'output'] },
+    ...paging,
+  }),
+  tool('search_barters', '查商人以物易物兑换表（含信任等级门槛、解锁任务与材料清单）', {
+    mode,
+    query: string,
+    trader: string,
+    role: { type: 'string', enum: ['any', 'input', 'output'] },
+    ...paging,
+  }),
+  tool('get_traders_and_prestige', '查各商人 LL1–LL4 升级等级/声望/消费门槛及威望 Prestige 1–6 晋升条件', {
+    mode,
+    trader: string,
+  }),
 ]
 function valid(schema, args) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false
@@ -115,7 +153,7 @@ export async function rpc(body, version, load, options = {}) {
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.3.0', title: 'Tarkov Guide e039' },
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.4.0', title: 'Tarkov Guide e039' },
         instructions:
           '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式；可选传 X-TarkovTracker-Token 请求头按个人进度临时过滤已完成任务与藏身处（零落库）。',
       },

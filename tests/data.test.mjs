@@ -5,10 +5,21 @@ import { validate, readGuides, buildLinks } from '../packages/data-pipeline/vali
 import { supplement } from '../packages/data-pipeline/season.mjs'
 
 const data = Object.fromEntries(
-  ['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides', 'season-modifiers'].map((key) => [
-    key,
-    JSON.parse(readFileSync('data/generated/' + key + '.json', 'utf8')),
-  ])
+  [
+    'manifest',
+    'tasks',
+    'items',
+    'hideout',
+    'maps',
+    'ammo',
+    'traders',
+    'prestige',
+    'crafts',
+    'barters',
+    'search-index',
+    'guides',
+    'season-modifiers',
+  ].map((key) => [key, JSON.parse(readFileSync('data/generated/' + key + '.json', 'utf8'))])
 )
 test('snapshot integrity, guides and links', async () => {
   validate(data)
@@ -26,7 +37,14 @@ test('snapshot integrity, guides and links', async () => {
       assert(!i.uses.some((u) => u.type === 'sellItem'))
     }
     assert(data.tasks[mode].some((t) => t.season) === (mode === 'pvps'))
+    assert(data.maps[mode].length >= 15)
+    assert(data.ammo[mode].length >= 180)
+    assert(data.crafts[mode].length >= 200)
+    assert(data.barters[mode].length >= 500)
+    assert(data.traders[mode].length >= 10)
   }
+  assert(data.prestige.pve.length >= 6)
+  assert(data.prestige.pvp.length >= 6)
 })
 test('upstream task wins and supplemental edge follows its ID', () => {
   const rows = [{ id: 'api', slug: 'lay-the-cable' }]
@@ -46,13 +64,19 @@ test('item usage retains the exact source requirement for every mode', () => {
         if (use.usage === 'hideout') {
           const level = stations.get(use.id).levels.find((l) => l.level === use.level)
           source = level.materials.find((m) => m.id === item.id)
+          assert.equal(use.count, source.count)
+          assert.equal(use.fir, !!source.fir)
+        } else if (use.usage === 'key') {
+          const task = tasks.get(use.id)
+          assert(task && (task.keys || []).includes(item.name))
+          assert.equal(use.fir, false)
         } else {
           source = tasks.get(use.id).objectives[use.index]
           assert(source.items.includes(item.id))
           assert.equal(source.type, use.type)
+          assert.equal(use.count, source.count)
+          assert.equal(use.fir, !!source.fir)
         }
-        assert.equal(use.count, source.count)
-        assert.equal(use.fir, !!source.fir)
       }
   }
 })

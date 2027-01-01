@@ -12,8 +12,8 @@ const dbs = {
 }
 const modeDb = (mode) => ({ ...dbs[mode], guides: dbs[mode].guides.filter((g) => g.modes.includes(mode)) })
 
-// 40-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress & safety regression suite (EFT 1.4.0)
-test('eval suite: 40 anti-hallucination, slang, mode isolation, S2 modifiers, progress and safety assertions', () => {
+// 48-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress, maps/ammo/crafts/barters & safety regression suite (EFT 1.4.0)
+test('eval suite: 48 anti-hallucination, slang, mode isolation, full datasets, progress and safety assertions', () => {
   // 1-8: Chinese slang & alias disambiguation across items, hideout, traders, tasks
   const slangCases = [
     ['items', '显卡', (rows) => rows[0]?.slug === 'graphics-card'],
@@ -165,4 +165,48 @@ test('eval suite: 40 anti-hallucination, slang, mode isolation, S2 modifiers, pr
   assert.match(axeLookup.advice.verdict, /需求已清/)
   const kappaRoute = shared.query(filteredDb, 'plan_map_route', { kappa_only: true })
   assert(!kappaRoute.routes.flatMap((r) => r.tasks).some((t) => t.id === collectorTask.id))
+
+  // 41-48: Full coverage datasets (keys/loot, maps/bosses, ammo, crafts, barters, traders/prestige, route mapBrief, RAG)
+  const redCard = shared.query(dbs.pve, 'search_items', { query: '红卡' }).results[0]
+  assert(redCard && /红/.test(redCard.name))
+  const dorm314 = shared.query(dbs.pve, 'search_items', { query: '314' }).results[0]
+  assert(dorm314 && /314/.test(dorm314.name))
+  assert(shared.query(dbs.pve, 'search_items', { usage: 'key' }).total >= 30)
+  assert(shared.query(dbs.pve, 'search_items', { usage: 'loot' }).total >= 300)
+
+  const eolMap = shared.query(dbs.pve, 'get_map_info', { map: '末路' }).results[0]
+  assert.equal(eolMap.duration, 45)
+  assert(eolMap.bosses.some((b) => b.name === 'Povodyr' && b.chance === 100))
+  assert(eolMap.extracts.some((e) => e.name === '被淹没的地下室'))
+  assert(eolMap.transits.includes('森林'))
+  assert(shared.query(dbs.pve, 'get_map_info', { boss: '三狗' }).total >= 4)
+
+  const m855a1 = shared.query(dbs.pve, 'search_ammo', { query: 'M855A1' }).results[0]
+  assert(m855a1 && m855a1.pen >= 40 && /4 级甲/.test(m855a1.armorClass))
+  const flechette = shared.query(dbs.pve, 'search_ammo', { caliber: '12/70', query: '箭形弹' }).results[0]
+  assert(flechette && flechette.pellets > 1 && flechette.totalDmg === flechette.dmg * flechette.pellets)
+  assert(shared.query(dbs.pve, 'search_ammo', { min_pen: 50 }).total >= 15)
+
+  const ledxCraft = shared.query(dbs.pve, 'search_crafts', { query: 'LEDX', role: 'output' })
+  assert(ledxCraft.total >= 1 && ledxCraft.results[0].station === '医疗站')
+
+  const untarBarter = shared.query(dbs.pve, 'search_barters', { query: 'UNTAR', trader: 'Peacekeeper' })
+  assert(untarBarter.total >= 1)
+
+  const tpPve = shared.query(dbs.pve, 'get_traders_and_prestige', { trader: 'Prapor' })
+  assert.equal(tpPve.traders.length, 1)
+  assert.equal(tpPve.traders[0].levels.length, 4)
+  assert.equal(tpPve.prestige.length, 6)
+  assert.equal(shared.query(dbs.pvps, 'get_traders_and_prestige', {}).prestige.length, 0)
+
+  assert(customsRoute.routes[0].mapBrief && customsRoute.routes[0].mapBrief.duration > 0)
+  assert(customsRoute.routes[0].mapBrief.pmcExtracts.length > 0)
+
+  const ammoRag = context.prompt(modeDb('pve'), 'M855A1 穿甲和肉伤是多少？', 'pve')
+  assert(ammoRag && /M855A1/.test(ammoRag.messages[0].content))
+  assert(Buffer.byteLength(JSON.stringify(ammoRag.messages)) <= 6000)
+
+  const mapBossRag = context.prompt(modeDb('pve'), '末路地图的 Boss Povodyr 刷新率是多少？', 'pve')
+  assert(mapBossRag && /Povodyr/.test(mapBossRag.messages[0].content))
+  assert(Buffer.byteLength(JSON.stringify(mapBossRag.messages)) <= 6000)
 })

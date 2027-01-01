@@ -36,7 +36,7 @@
     data-field="query"
     bindinput="input"
     value="{{query}}"
-    placeholder="{{tab===4?'搜 1.4 赛季词条（如 Kappa / 保险 / 安全箱 / 大力士）':'搜任务、物品、地图或黑话（如 显卡/大灯/末路/3x4）'}}"
+    placeholder="{{tab===4?'搜 1.4 赛季词条（如 Kappa / 保险 / 安全箱 / 大力士）':tab===5?'搜弹药或口径（如 M855A1 / 7N39 / 12/70）':tab===6?'搜地图或 Boss 黑话（如 末路 / 三狗 / 导游）':'搜任务、物品、地图或黑话（如 显卡/大灯/红卡/末路）'}}"
     maxlength="120"
   />
 
@@ -65,6 +65,15 @@
       <switch type="checkbox" color="#34d399" checked="{{fir}}" data-field="fir" bindchange="input" />
       <text>仅 FIR</text>
     </view>
+  </view>
+
+  <view class="row filter-row" wx:if="{{tab===5}}">
+    <picker range="{{calibers}}" value="{{caliberIndex}}" data-field="caliberIndex" bindchange="input">
+      <view class="chip">{{calibers[caliberIndex]}} ▾</view>
+    </picker>
+    <picker range="{{minPens}}" value="{{minPenIndex}}" data-field="minPenIndex" bindchange="input">
+      <view class="chip">{{minPens[minPenIndex]}} ▾</view>
+    </picker>
   </view>
 
   <block wx:if="{{tab===4}}">

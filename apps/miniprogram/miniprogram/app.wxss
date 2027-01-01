@@ -101,11 +101,12 @@ page {
 }
 
 .tab {
-  padding: 16rpx 12rpx;
-  font-size: 30rpx;
+  padding: 14rpx 6rpx;
+  font-size: 27rpx;
   font-weight: 500;
   color: #9aa7b8;
   border-bottom: 4rpx solid transparent;
+  white-space: nowrap;
 }
 
 .selected {

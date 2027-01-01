@@ -9,5 +9,11 @@ export function snapshot(mode) {
     tasks: read('tasks')[mode],
     items: read('items')[mode],
     hideout: read('hideout')[mode],
+    maps: read('maps')[mode],
+    ammo: read('ammo')[mode],
+    traders: read('traders')[mode],
+    prestige: read('prestige')[mode],
+    crafts: read('crafts')[mode],
+    barters: read('barters')[mode],
   }
 }

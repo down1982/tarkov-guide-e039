@@ -98,6 +98,18 @@ test('native WXML/WXSS compilation, home, detail and disabled QA rendering', asy
   assert.equal(home.data.modValid, true)
   home.clearMod()
   assert.equal(home.data.modSelected.length, 0)
+  change('tab', 5)
+  assert(home.data.total >= 180)
+  input('query', 'M855A1')
+  assert(home.data.total >= 1)
+  detail.onLoad({ mode: 'pvps', kind: 'ammo', id: home.data.rows[0].id })
+  assert.match(view('detail', detail.data), /穿甲值/)
+  change('tab', 6)
+  assert(home.data.total >= 15)
+  input('query', '末路')
+  assert.equal(home.data.total, 1)
+  detail.onLoad({ mode: 'pvps', kind: 'maps', id: home.data.rows[0].id })
+  assert.match(view('detail', detail.data), /Povodyr/)
   const qa = page('qa')
   qa.onLoad({ mode: 'pve' })
   assert.match(view('qa', qa.data), /问答未开放/)
@@ -204,6 +216,20 @@ test('release uploads, incremental card cache, source validation and AI identity
     (await guide({ action: 'search', query: 'Kappa', tool: 'get_s2_modifiers', selected: ['Kappa 协议'] }))
       .validation.balance,
     -8
+  )
+  assert.equal(
+    (await guide({ action: 'search', query: '末路', tool: 'get_map_info' })).results[0].duration,
+    45
+  )
+  assert((await guide({ action: 'search', query: 'M855A1', tool: 'search_ammo', min_pen: 40 })).total >= 1)
+  assert((await guide({ action: 'search', query: 'LEDX', tool: 'search_crafts', role: 'output' })).total >= 1)
+  assert(
+    (await guide({ action: 'search', query: 'UNTAR', tool: 'search_barters', trader: 'Peacekeeper' }))
+      .total >= 1
+  )
+  assert.equal(
+    (await guide({ action: 'search', query: 'Prapor', tool: 'get_traders_and_prestige' })).traders.length,
+    1
   )
   const store = mini('store')
   store.load('pve')

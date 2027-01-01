@@ -15,24 +15,42 @@
       "upstream": 523,
       "kappa": 11,
       "season": 0,
-      "items": 898,
-      "hideout": 27
+      "items": 1568,
+      "hideout": 27,
+      "maps": 18,
+      "ammo": 201,
+      "traders": 16,
+      "prestige": 6,
+      "crafts": 243,
+      "barters": 856
     },
     "pvp": {
       "tasks": 506,
       "upstream": 506,
       "kappa": 11,
       "season": 0,
-      "items": 897,
-      "hideout": 27
+      "items": 1568,
+      "hideout": 27,
+      "maps": 18,
+      "ammo": 201,
+      "traders": 16,
+      "prestige": 6,
+      "crafts": 243,
+      "barters": 856
     },
     "pvps": {
       "tasks": 519,
       "upstream": 502,
       "kappa": 11,
       "season": 22,
-      "items": 878,
-      "hideout": 27
+      "items": 1567,
+      "hideout": 27,
+      "maps": 18,
+      "ammo": 201,
+      "traders": 16,
+      "prestige": 0,
+      "crafts": 243,
+      "barters": 834
     }
   },
   "season": {
@@ -48,7 +66,7 @@
     {
       "id": "end-of-the-line-map",
       "version": "1.4.0",
-      "title": "新图「末路」· 进入与撤离速查",
+      "title": "新图「末路」· 解锁与撤离速查",
       "tags": [
         "末路",
         "End of the Line",
@@ -56,7 +74,8 @@
         "Povodyr",
         "撤离点",
         "森林转移",
-        "A区块",
+        "引路之手",
+        "邀请",
         "1.4"
       ],
       "modes": [
@@ -64,7 +83,7 @@
         "pvp",
         "pvps"
       ],
-      "versionHash": "df4fe54b6a63e5ba"
+      "versionHash": "41e6b07a2e7e3a33"
     },
     {
       "id": "kappa-requirements",
@@ -150,6 +169,6 @@
       "versionHash": "a0045233f662e7e8"
     }
   ],
-  "version": "d152a87a23897f5c",
-  "syncedAt": "2027-01-01T08:48:11.369Z"
+  "version": "9ed66f043934db82",
+  "syncedAt": "2027-01-01T09:54:14.261Z"
 }

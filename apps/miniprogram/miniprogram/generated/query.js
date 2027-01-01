@@ -32,6 +32,21 @@ var mapAliases = {
   \u7597\u517B\u9662: "\u6D77\u5CB8\u7EBF",
   \u6C34\u5382: "\u706F\u5854"
 };
+var bossAliases = {
+  \u4E09\u72D7: "knight",
+  goons: "knight",
+  \u5927\u54E5: "reshala",
+  \u7537\u56E2: "reshala",
+  \u4F10\u6728\u5DE5: "shturman",
+  \u8001\u516D: "shturman",
+  \u533B\u751Fboss: "sanitar",
+  \u710A\u5DE5: "killa",
+  \u5927\u9524: "tagilla",
+  \u9524\u54E5: "tagilla",
+  \u80D6\u5B50: "kaban",
+  \u8B66\u957F: "kollontay",
+  \u5BFC\u6E38: "povodyr"
+};
 function normalize(text) {
   return String(text || "").toLowerCase().replace(/[\s_·×\-—]/g, (c) => c === "\xD7" ? "x" : "");
 }
@@ -48,7 +63,7 @@ function matchesMap(maps, filter) {
     return nm === filter || nm.includes(filter) || filter.includes(nm);
   });
 }
-function page(rows, args) {
+function page(rows, args = {}) {
   const offset = args.offset || 0;
   const limit = args.limit || 20;
   return { total: rows.length, offset, results: rows.slice(offset, offset + limit) };
@@ -60,6 +75,7 @@ function keepAdvice(item) {
   const hasCollector = uses.some((u) => u.usage === "collector");
   const hasTaskFir = uses.some((u) => u.usage === "task" && u.fir);
   const hasHideoutFir = uses.some((u) => u.usage === "hideout" && u.fir);
+  const hasKey = uses.some((u) => u.usage === "key");
   const hasTask = uses.some((u) => u.usage === "task");
   const hasHideout = uses.some((u) => u.usage === "hideout");
   let verdict = "\u6309\u9700\u7559";
@@ -67,6 +83,9 @@ function keepAdvice(item) {
   if (!uses.length && item.allNeedsDone) {
     verdict = "\u9700\u6C42\u5DF2\u6E05 \xB7 \u53EF\u76F4\u63A5\u53D8\u73B0";
     priority = "done";
+  } else if (!uses.length && item.loot) {
+    verdict = "\u7EAF\u53D8\u73B0 \xB7 \u65E0\u4EFB\u52A1/\u85CF\u8EAB\u5904\u6D88\u8017";
+    priority = "loot";
   } else if (hasCollector) {
     verdict = "\u5FC5\u7559 \xB7 \u6536\u85CF\u5BB6 FIR";
     priority = "critical";
@@ -75,6 +94,9 @@ function keepAdvice(item) {
     priority = "high";
   } else if (hasHideoutFir) {
     verdict = "\u5EFA\u8BAE\u7559 \xB7 \u85CF\u8EAB\u5904 FIR";
+    priority = "high";
+  } else if (hasKey) {
+    verdict = "\u5EFA\u8BAE\u7559 \xB7 \u4EFB\u52A1\u94A5\u5319";
     priority = "high";
   } else if (hasTask && hasHideout) {
     verdict = "\u6309\u9700\u7559 \xB7 \u4EFB\u52A1/\u85CF\u8EAB\u5904";
@@ -114,7 +136,7 @@ function search(db, kind, args = {}) {
   const terms = (args.query || "").trim().split(/\s+/).map(normalize).filter(Boolean);
   const mapFilter = kind === "tasks" ? resolveMapFilter(args.map) : "";
   const matches = [];
-  for (const row of db[kind]) {
+  for (const row of db[kind] || []) {
     if (kind === "tasks") {
       if (args.kappa_only && !row.kappa || args.season_only && !row.season) continue;
       if (args.trader && normalize(row.trader) !== normalize(args.trader)) continue;
@@ -122,15 +144,19 @@ function search(db, kind, args = {}) {
       if (typeof args.max_level === "number" && row.level !== null && row.level > args.max_level) continue;
     }
     if (kind === "items") {
-      const hasFilter = Boolean(args.fir_only || args.usage);
-      const hasMatch = row.uses.some(
-        (u) => (!args.fir_only || u.fir) && (!args.usage || args.usage === u.usage || args.usage === "task" && u.usage === "collector")
-      );
-      if (!hasMatch && (hasFilter || !row.allNeedsDone || !terms.length)) continue;
+      if (args.usage === "loot") {
+        if (!row.loot || row.uses.length > 0 || args.fir_only) continue;
+      } else {
+        const hasFilter = Boolean(args.fir_only || args.usage);
+        const hasMatch = row.uses.some(
+          (u) => (!args.fir_only || u.fir) && (!args.usage || args.usage === u.usage || args.usage === "task" && u.usage === "collector")
+        );
+        if (!hasMatch && (hasFilter || !row.loot && (!row.allNeedsDone || !terms.length))) continue;
+      }
     }
     const title = normalize(row.name || row.title);
     const haystack = normalize(
-      kind === "guides" ? [row.title, ...row.tags, ...row.sections.map((s) => s.heading + s.text)].join(" ") : db.index[row.id] + " " + row.id
+      kind === "guides" ? [row.title, ...row.tags, ...row.sections.map((s) => s.heading + s.text)].join(" ") : (db.index[row.id] || row.name + " " + row.slug) + " " + row.id
     );
     if (kind === "guides" && args.tag && !row.tags.some((t) => normalize(t) === normalize(args.tag))) continue;
     const body = kind === "tasks" ? row.objectives.map((o) => normalize(o.text)).join(" ") : "";
@@ -189,10 +215,83 @@ function detail(db, key) {
   const items = db.items.filter((i) => ids.has(i.id)).map((i) => ({ id: i.id, name: i.name }));
   return { ...task, chain, unlocks, items };
 }
+function getMapInfo(db, args = {}) {
+  const rows = db.maps || [];
+  const mapFilter = resolveMapFilter(args.map);
+  const bossRaw = normalize(args.boss);
+  const bossFilter = bossAliases[bossRaw] || bossRaw;
+  const matched = rows.filter((m) => {
+    if (mapFilter && !matchesMap([m.name, m.slug], mapFilter)) return false;
+    if (bossFilter) {
+      const hasBoss = (m.bosses || []).some((b) => normalize(b.name + " " + b.id).includes(bossFilter));
+      if (!hasBoss) return false;
+    }
+    return true;
+  });
+  return { total: matched.length, results: matched };
+}
+function armorPenTier(pen) {
+  if (pen >= 60) return "\u7A33\u7A7F 6 \u7EA7\u7532";
+  if (pen >= 50) return "\u7A33\u7A7F 5 \u7EA7\u7532";
+  if (pen >= 40) return "\u7A33\u7A7F 4 \u7EA7\u7532";
+  if (pen >= 30) return "\u7A33\u7A7F 3 \u7EA7\u7532";
+  if (pen >= 20) return "\u53EF\u7A7F 2 \u7EA7\u7532";
+  return "\u8089\u5F39 / \u4FEE\u811A\u5F39";
+}
+function searchAmmo(db, args = {}) {
+  const terms = (args.query || "").trim().split(/\s+/).map(normalize).filter(Boolean);
+  const calFilter = normalize(args.caliber);
+  const minPen = typeof args.min_pen === "number" ? args.min_pen : 0;
+  const matched = (db.ammo || []).filter((a) => {
+    if (a.pen < minPen) return false;
+    if (calFilter && !normalize(a.caliber).includes(calFilter)) return false;
+    const hay = normalize([a.name, a.short, a.slug, a.caliber].join(" "));
+    return terms.every((t) => hay.includes(t));
+  }).map((a) => ({
+    ...a,
+    totalDmg: a.pellets ? a.dmg * a.pellets : a.dmg,
+    armorClass: armorPenTier(a.pen)
+  })).sort((a, b) => b.pen - a.pen || b.totalDmg - a.totalDmg || a.name.localeCompare(b.name, "zh-CN"));
+  return page(matched, args);
+}
+function searchCrafts(db, args = {}) {
+  const terms = (args.query || "").trim().split(/\s+/).map(normalize).filter(Boolean);
+  const stationFilter = normalize(args.station);
+  const role = args.role || "any";
+  const matched = (db.crafts || []).filter((c) => {
+    if (stationFilter && !normalize(c.station).includes(stationFilter)) return false;
+    if (!terms.length) return true;
+    const outHay = normalize(c.out.name + " " + c.out.id);
+    const inHay = normalize(c.in.map((r) => r.name + " " + r.id).join(" "));
+    const hay = role === "output" ? outHay : role === "input" ? inHay : outHay + " " + inHay + " " + normalize(c.station);
+    return terms.every((t) => hay.includes(t));
+  });
+  return page(matched, args);
+}
+function searchBarters(db, args = {}) {
+  const terms = (args.query || "").trim().split(/\s+/).map(normalize).filter(Boolean);
+  const traderFilter = normalize(args.trader);
+  const role = args.role || "any";
+  const matched = (db.barters || []).filter((b) => {
+    if (traderFilter && !normalize(b.trader).includes(traderFilter)) return false;
+    if (!terms.length) return true;
+    const outHay = normalize(b.out.name + " " + b.out.id);
+    const inHay = normalize(b.in.map((r) => r.name + " " + r.id).join(" "));
+    const hay = role === "output" ? outHay : role === "input" ? inHay : outHay + " " + inHay + " " + normalize(b.trader + " " + (b.task || ""));
+    return terms.every((t) => hay.includes(t));
+  });
+  return page(matched, args);
+}
+function getTradersAndPrestige(db, args = {}) {
+  const tf = normalize(args.trader);
+  const traders = (db.traders || []).filter((t) => !tf || normalize(t.name + " " + t.slug).includes(tf));
+  return { traders, prestige: db.prestige || [] };
+}
 function planRoute(db, args = {}) {
   var _a;
   const byId = new Map((db._allTasks || db.tasks).map((t) => [t.id, t]));
   const itemById = new Map(db.items.map((i) => [i.id, i.name]));
+  const mapByName = new Map((db.maps || []).map((m) => [m.name, m]));
   const mapFilter = resolveMapFilter(args.map);
   const limit = Math.min(30, Math.max(1, args.limit || 15));
   const unresolved = [];
@@ -266,8 +365,17 @@ function planRoute(db, args = {}) {
         objectives: (t.objectives || []).slice(0, 6).map((o) => o.text)
       };
     });
+    const mInfo = mapByName.get(mapName);
+    const mapBrief = mInfo ? {
+      duration: mInfo.duration,
+      players: mInfo.players,
+      bosses: mInfo.bosses,
+      pmcExtracts: (mInfo.extracts || []).filter((e) => e.faction !== "scav").map((e) => e.name),
+      transits: mInfo.transits || []
+    } : null;
     return {
       map: mapName,
+      mapBrief,
       taskCount: list.length,
       kappaCount,
       seasonCount,
@@ -449,6 +557,16 @@ function query(db, name, args = {}) {
       return planRoute(db, args);
     case "get_s2_modifiers":
       return evaluateModifiers(db, args);
+    case "get_map_info":
+      return getMapInfo(db, args);
+    case "search_ammo":
+      return searchAmmo(db, args);
+    case "search_crafts":
+      return searchCrafts(db, args);
+    case "search_barters":
+      return searchBarters(db, args);
+    case "get_traders_and_prestige":
+      return getTradersAndPrestige(db, args);
     default:
       throw Error("Unknown tool");
   }
@@ -462,5 +580,10 @@ module.exports = {
   keepAdvice,
   planRoute,
   evaluateModifiers,
-  randomizeModifiers
+  randomizeModifiers,
+  getMapInfo,
+  searchAmmo,
+  searchCrafts,
+  searchBarters,
+  getTradersAndPrestige
 };

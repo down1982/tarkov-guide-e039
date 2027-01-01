@@ -18,7 +18,7 @@ const client = new Client({ name: 'e039-smoke', version: '1.0' })
 let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
-  assert.equal((await client.listTools()).tools.length, 8)
+  assert.equal((await client.listTools()).tools.length, 13)
   for (const [name, args, check] of [
     ['get_meta_manifest', {}, (r) => r.uuid.startsWith('e039')],
     ['search_tasks', { mode: 'pvps', season_only: true, query: 'UNTAR' }, (r) => r.total >= 1],
@@ -37,12 +37,25 @@ try {
     [
       'plan_map_route',
       { mode: 'pve', map: '海关', max_level: 15 },
-      (r) => r.routes[0]?.map === '海关' && r.routes[0].taskCount > 0,
+      (r) => r.routes[0]?.map === '海关' && r.routes[0].taskCount > 0 && r.routes[0].mapBrief?.duration > 0,
     ],
     [
       'get_s2_modifiers',
       { selected: ['Kappa 协议', '强化安全箱'] },
       (r) => r.summary.personal === 56 && r.validation.conflicts.length === 1 && r.validation.balance === -10,
+    ],
+    [
+      'get_map_info',
+      { mode: 'pve', map: '末路' },
+      (r) => r.results[0]?.duration === 45 && r.results[0].bosses.some((b) => b.name === 'Povodyr'),
+    ],
+    ['search_ammo', { query: 'M855A1', min_pen: 40 }, (r) => r.total >= 1 && r.results[0].pen >= 40],
+    ['search_crafts', { query: 'LEDX', role: 'output' }, (r) => r.total >= 1],
+    ['search_barters', { query: 'UNTAR', trader: 'Peacekeeper' }, (r) => r.total >= 1],
+    [
+      'get_traders_and_prestige',
+      { mode: 'pve', trader: 'Prapor' },
+      (r) => r.traders.length === 1 && r.prestige.length === 6,
     ],
   ]) {
     const response = await client.callTool({ name, arguments: args })
@@ -50,6 +63,8 @@ try {
     console.log('SDK OK', name)
   }
   assert.equal((await fetch(base + '/mcp')).status, 405)
+  assert.equal((await fetch(base + '/icon.svg')).status, 200)
+  assert.equal((await fetch(base + '/apple-touch-icon.png')).status, 200)
   assert.match(await (await fetch(base + '/llms.txt')).text(), /\/data\/generated\/tasks.json/)
   const statuses = []
   for (let i = 0; i < 7; i++) {
@@ -116,6 +131,15 @@ try {
     await page.click('#ttClearBtn')
     await page.getByText('44 条记录', { exact: true }).waitFor()
     await page.click('#progressClose')
+    await page.click('[data-tab=ammo]')
+    await page.fill('#q', 'M855A1')
+    assert.match(await page.innerText('#detail'), /穿甲值/)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('[data-tab=maps]')
+    await page.fill('#q', '末路')
+    assert.match(await page.innerText('#detail'), /Povodyr/)
+    assert.match(await page.innerText('#detail'), /被淹没的地下室/)
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.click('[data-tab=hideout]')
     await page.fill('#q', '工作台')
     assert.match(await page.innerText('#detail'), /Lv.2/)

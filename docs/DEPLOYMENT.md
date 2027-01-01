@@ -55,8 +55,13 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 |search_items|`{"usage":"collector","fir_only":true,"limit":50}` 的 44 件收藏品及 `advice` 留卖建议|
 |get_hideout_requirements|`{"station":"工作台","level":2}` 的升级材料|
 |search_guides|`{"tag":"末路"}` 或 `{"tag":"UNTAR"}` 的机制规则|
-|plan_map_route|`{"mode":"pve","map":"海关","max_level":15}` 的单图任务串联、必带钥匙与标记道具|
+|plan_map_route|`{"mode":"pve","map":"海关","max_level":15}` 的单图任务串联、地图情报、必带钥匙与标记道具|
 |get_s2_modifiers|`{"selected":["Kappa 协议","强化安全箱"]}` 的点数余额（-10）与 1 组互斥冲突检测|
+|get_map_info|`{"mode":"pve","map":"末路"}` 的 45 分钟战局时长、Povodyr 100% 刷新率、撤离点与转图通道|
+|search_ammo|`{"query":"M855A1","min_pen":40}` 的穿甲分级、肉伤、甲伤、初速与跳蚤流通性|
+|search_crafts|`{"query":"LEDX","role":"output"}` 的医疗站 FIR 制造配方与材料清单|
+|search_barters|`{"query":"UNTAR","trader":"Peacekeeper"}` 的 UNTAR 容器与商人以物易物兑换条件|
+|get_traders_and_prestige|`{"mode":"pve","trader":"Prapor"}` 的 LL1–LL4 门槛与 Prestige 1–6 晋升要求|
 
 ## 3　EdgeOne Pages / Makers
 

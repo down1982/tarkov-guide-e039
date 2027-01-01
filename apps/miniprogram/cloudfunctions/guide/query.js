@@ -33,6 +33,22 @@ const mapAliases = {
   水厂: '灯塔',
 }
 
+const bossAliases = {
+  三狗: 'knight',
+  goons: 'knight',
+  大哥: 'reshala',
+  男团: 'reshala',
+  伐木工: 'shturman',
+  老六: 'shturman',
+  医生boss: 'sanitar',
+  焊工: 'killa',
+  大锤: 'tagilla',
+  锤哥: 'tagilla',
+  胖子: 'kaban',
+  警长: 'kollontay',
+  导游: 'povodyr',
+}
+
 function normalize(text) {
   return String(text || '')
     .toLowerCase()
@@ -54,7 +70,7 @@ function matchesMap(maps, filter) {
   })
 }
 
-function page(rows, args) {
+function page(rows, args = {}) {
   const offset = args.offset || 0
   const limit = args.limit || 20
   return { total: rows.length, offset, results: rows.slice(offset, offset + limit) }
@@ -66,6 +82,7 @@ function keepAdvice(item) {
   const hasCollector = uses.some((u) => u.usage === 'collector')
   const hasTaskFir = uses.some((u) => u.usage === 'task' && u.fir)
   const hasHideoutFir = uses.some((u) => u.usage === 'hideout' && u.fir)
+  const hasKey = uses.some((u) => u.usage === 'key')
   const hasTask = uses.some((u) => u.usage === 'task')
   const hasHideout = uses.some((u) => u.usage === 'hideout')
 
@@ -74,6 +91,9 @@ function keepAdvice(item) {
   if (!uses.length && item.allNeedsDone) {
     verdict = '需求已清 · 可直接变现'
     priority = 'done'
+  } else if (!uses.length && item.loot) {
+    verdict = '纯变现 · 无任务/藏身处消耗'
+    priority = 'loot'
   } else if (hasCollector) {
     verdict = '必留 · 收藏家 FIR'
     priority = 'critical'
@@ -82,6 +102,9 @@ function keepAdvice(item) {
     priority = 'high'
   } else if (hasHideoutFir) {
     verdict = '建议留 · 藏身处 FIR'
+    priority = 'high'
+  } else if (hasKey) {
+    verdict = '建议留 · 任务钥匙'
     priority = 'high'
   } else if (hasTask && hasHideout) {
     verdict = '按需留 · 任务/藏身处'
@@ -138,7 +161,7 @@ function search(db, kind, args = {}) {
   const terms = (args.query || '').trim().split(/\s+/).map(normalize).filter(Boolean)
   const mapFilter = kind === 'tasks' ? resolveMapFilter(args.map) : ''
   const matches = []
-  for (const row of db[kind]) {
+  for (const row of db[kind] || []) {
     if (kind === 'tasks') {
       if ((args.kappa_only && !row.kappa) || (args.season_only && !row.season)) continue
       if (args.trader && normalize(row.trader) !== normalize(args.trader)) continue
@@ -146,19 +169,23 @@ function search(db, kind, args = {}) {
       if (typeof args.max_level === 'number' && row.level !== null && row.level > args.max_level) continue
     }
     if (kind === 'items') {
-      const hasFilter = Boolean(args.fir_only || args.usage)
-      const hasMatch = row.uses.some(
-        (u) =>
-          (!args.fir_only || u.fir) &&
-          (!args.usage || args.usage === u.usage || (args.usage === 'task' && u.usage === 'collector'))
-      )
-      if (!hasMatch && (hasFilter || !row.allNeedsDone || !terms.length)) continue
+      if (args.usage === 'loot') {
+        if (!row.loot || row.uses.length > 0 || args.fir_only) continue
+      } else {
+        const hasFilter = Boolean(args.fir_only || args.usage)
+        const hasMatch = row.uses.some(
+          (u) =>
+            (!args.fir_only || u.fir) &&
+            (!args.usage || args.usage === u.usage || (args.usage === 'task' && u.usage === 'collector'))
+        )
+        if (!hasMatch && (hasFilter || (!row.loot && (!row.allNeedsDone || !terms.length)))) continue
+      }
     }
     const title = normalize(row.name || row.title)
     const haystack = normalize(
       kind === 'guides'
         ? [row.title, ...row.tags, ...row.sections.map((s) => s.heading + s.text)].join(' ')
-        : db.index[row.id] + ' ' + row.id
+        : (db.index[row.id] || row.name + ' ' + row.slug) + ' ' + row.id
     )
     if (kind === 'guides' && args.tag && !row.tags.some((t) => normalize(t) === normalize(args.tag))) continue
     const body = kind === 'tasks' ? row.objectives.map((o) => normalize(o.text)).join(' ') : ''
@@ -231,9 +258,101 @@ function detail(db, key) {
   return { ...task, chain, unlocks, items }
 }
 
+function getMapInfo(db, args = {}) {
+  const rows = db.maps || []
+  const mapFilter = resolveMapFilter(args.map)
+  const bossRaw = normalize(args.boss)
+  const bossFilter = bossAliases[bossRaw] || bossRaw
+  const matched = rows.filter((m) => {
+    if (mapFilter && !matchesMap([m.name, m.slug], mapFilter)) return false
+    if (bossFilter) {
+      const hasBoss = (m.bosses || []).some((b) => normalize(b.name + ' ' + b.id).includes(bossFilter))
+      if (!hasBoss) return false
+    }
+    return true
+  })
+  return { total: matched.length, results: matched }
+}
+
+function armorPenTier(pen) {
+  if (pen >= 60) return '稳穿 6 级甲'
+  if (pen >= 50) return '稳穿 5 级甲'
+  if (pen >= 40) return '稳穿 4 级甲'
+  if (pen >= 30) return '稳穿 3 级甲'
+  if (pen >= 20) return '可穿 2 级甲'
+  return '肉弹 / 修脚弹'
+}
+
+function searchAmmo(db, args = {}) {
+  const terms = (args.query || '').trim().split(/\s+/).map(normalize).filter(Boolean)
+  const calFilter = normalize(args.caliber)
+  const minPen = typeof args.min_pen === 'number' ? args.min_pen : 0
+  const matched = (db.ammo || [])
+    .filter((a) => {
+      if (a.pen < minPen) return false
+      if (calFilter && !normalize(a.caliber).includes(calFilter)) return false
+      const hay = normalize([a.name, a.short, a.slug, a.caliber].join(' '))
+      return terms.every((t) => hay.includes(t))
+    })
+    .map((a) => ({
+      ...a,
+      totalDmg: a.pellets ? a.dmg * a.pellets : a.dmg,
+      armorClass: armorPenTier(a.pen),
+    }))
+    .sort((a, b) => b.pen - a.pen || b.totalDmg - a.totalDmg || a.name.localeCompare(b.name, 'zh-CN'))
+  return page(matched, args)
+}
+
+function searchCrafts(db, args = {}) {
+  const terms = (args.query || '').trim().split(/\s+/).map(normalize).filter(Boolean)
+  const stationFilter = normalize(args.station)
+  const role = args.role || 'any'
+  const matched = (db.crafts || []).filter((c) => {
+    if (stationFilter && !normalize(c.station).includes(stationFilter)) return false
+    if (!terms.length) return true
+    const outHay = normalize(c.out.name + ' ' + c.out.id)
+    const inHay = normalize(c.in.map((r) => r.name + ' ' + r.id).join(' '))
+    const hay =
+      role === 'output'
+        ? outHay
+        : role === 'input'
+          ? inHay
+          : outHay + ' ' + inHay + ' ' + normalize(c.station)
+    return terms.every((t) => hay.includes(t))
+  })
+  return page(matched, args)
+}
+
+function searchBarters(db, args = {}) {
+  const terms = (args.query || '').trim().split(/\s+/).map(normalize).filter(Boolean)
+  const traderFilter = normalize(args.trader)
+  const role = args.role || 'any'
+  const matched = (db.barters || []).filter((b) => {
+    if (traderFilter && !normalize(b.trader).includes(traderFilter)) return false
+    if (!terms.length) return true
+    const outHay = normalize(b.out.name + ' ' + b.out.id)
+    const inHay = normalize(b.in.map((r) => r.name + ' ' + r.id).join(' '))
+    const hay =
+      role === 'output'
+        ? outHay
+        : role === 'input'
+          ? inHay
+          : outHay + ' ' + inHay + ' ' + normalize(b.trader + ' ' + (b.task || ''))
+    return terms.every((t) => hay.includes(t))
+  })
+  return page(matched, args)
+}
+
+function getTradersAndPrestige(db, args = {}) {
+  const tf = normalize(args.trader)
+  const traders = (db.traders || []).filter((t) => !tf || normalize(t.name + ' ' + t.slug).includes(tf))
+  return { traders, prestige: db.prestige || [] }
+}
+
 function planRoute(db, args = {}) {
   const byId = new Map((db._allTasks || db.tasks).map((t) => [t.id, t]))
   const itemById = new Map(db.items.map((i) => [i.id, i.name]))
+  const mapByName = new Map((db.maps || []).map((m) => [m.name, m]))
   const mapFilter = resolveMapFilter(args.map)
   const limit = Math.min(30, Math.max(1, args.limit || 15))
   const unresolved = []
@@ -314,8 +433,19 @@ function planRoute(db, args = {}) {
           objectives: (t.objectives || []).slice(0, 6).map((o) => o.text),
         }
       })
+      const mInfo = mapByName.get(mapName)
+      const mapBrief = mInfo
+        ? {
+            duration: mInfo.duration,
+            players: mInfo.players,
+            bosses: mInfo.bosses,
+            pmcExtracts: (mInfo.extracts || []).filter((e) => e.faction !== 'scav').map((e) => e.name),
+            transits: mInfo.transits || [],
+          }
+        : null
       return {
         map: mapName,
+        mapBrief,
         taskCount: list.length,
         kappaCount,
         seasonCount,
@@ -474,7 +604,6 @@ function randomizeModifiers(db, rng = Math.random) {
     pick(n)
   }
   if (balance < 0) {
-    // Fallback: drop highest-cost positive perks until balance >= 0.
     const posChosen = personal
       .filter((p) => chosen.has(p.id) && p.type === 'positive')
       .sort((a, b) => a.points - b.points)
@@ -514,6 +643,16 @@ function query(db, name, args = {}) {
       return planRoute(db, args)
     case 'get_s2_modifiers':
       return evaluateModifiers(db, args)
+    case 'get_map_info':
+      return getMapInfo(db, args)
+    case 'search_ammo':
+      return searchAmmo(db, args)
+    case 'search_crafts':
+      return searchCrafts(db, args)
+    case 'search_barters':
+      return searchBarters(db, args)
+    case 'get_traders_and_prestige':
+      return getTradersAndPrestige(db, args)
     default:
       throw Error('Unknown tool')
   }
@@ -529,4 +668,9 @@ module.exports = {
   planRoute,
   evaluateModifiers,
   randomizeModifiers,
+  getMapInfo,
+  searchAmmo,
+  searchCrafts,
+  searchBarters,
+  getTradersAndPrestige,
 }

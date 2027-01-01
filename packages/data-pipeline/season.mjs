@@ -41,17 +41,53 @@ const storyline = [
     '无线电静默',
     7,
     'plantItem',
-    '带上便携 GPS，在街区、海关和立交桥的 5 个位置设置干扰器。',
+    '带上便携 GPS，在街区、海关和立交桥的 5 个位置设置干扰器（完成后解锁 UNTAR 医疗箱兑换）。',
     ['塔科夫街区', '海关', '立交桥'],
   ],
-  ['roll-call', '点名', 8],
-  ['battlefield-grapevine-1', '战地小道消息 - 1', 9],
-  ['battlefield-grapevine-2', '战地小道消息 - 2', 10],
-  ['crisis-of-confidence', '信心危机', 11],
-  ['counterattack', '反击', 12],
-  ['winter-fishing', '冬季捕鱼', 13],
-  ['field-tribunal', '战地法庭', 14],
-  ['damage-control', '损害管制', 14],
+  ['roll-call', '点名', 8, 'unknown', '主线中段任务，具体目标随进度解锁，请以游戏内任务面板为准。'],
+  [
+    'battlefield-grapevine-1',
+    '战地小道消息 - 1',
+    9,
+    'unknown',
+    '主线中段任务，具体目标请以游戏内任务面板为准。',
+  ],
+  [
+    'battlefield-grapevine-2',
+    '战地小道消息 - 2',
+    10,
+    'unknown',
+    '主线中段任务，具体目标请以游戏内任务面板为准。',
+  ],
+  [
+    'crisis-of-confidence',
+    '信心危机',
+    11,
+    'unknown',
+    '达到 Lv.25 解锁的里程碑任务，完成后解锁 Peacekeeper 的 UNTAR 防弹插板箱兑换；具体目标以游戏内面板为准。',
+    undefined,
+    25,
+  ],
+  ['counterattack', '反击', 12, 'unknown', '主线后段任务，具体目标请以游戏内任务面板为准。'],
+  ['winter-fishing', '冬季捕鱼', 13, 'unknown', '主线后段任务，具体目标请以游戏内任务面板为准。'],
+  [
+    'field-tribunal',
+    '战地法庭',
+    14,
+    'unknown',
+    '达到 Lv.30 解锁的终段分支任务（与「损害管制」互斥/并行选项），完成后解锁 UNTAR 弹匣箱；具体目标以游戏内面板为准。',
+    undefined,
+    30,
+  ],
+  [
+    'damage-control',
+    '损害管制',
+    14,
+    'unknown',
+    '达到 Lv.30 解锁的终段分支任务（与「战地法庭」并行选项），完成后解锁 UNTAR 弹匣箱；具体目标以游戏内面板为准。',
+    undefined,
+    30,
+  ],
 ]
 
 export function supplement(tasks) {
@@ -61,7 +97,18 @@ export function supplement(tasks) {
     return existing?.id ?? 's2-' + slug
   })
   storyline.forEach(
-    ([slug, name, parent, type = 'unknown', text = '目标待核实，请以游戏内任务面板为准。', maps], i) => {
+    (
+      [
+        slug,
+        name,
+        parent,
+        type = 'unknown',
+        text = '目标待核实，请以游戏内任务面板为准。',
+        maps,
+        level = null,
+      ],
+      i
+    ) => {
       if (tasks.some((t) => t.id === ids[i])) return
       const objectives = [{ type, text }]
       if (i === 1) objectives[0].items = ['5d1b36a186f7742523398433', '5d1b371186f774253763a656']
@@ -70,7 +117,7 @@ export function supplement(tasks) {
         name,
         slug,
         trader: i === 5 ? 'Skier' : 'Peacekeeper',
-        level: null,
+        level,
         kappa: false,
         season: true,
         source: 'supplement',

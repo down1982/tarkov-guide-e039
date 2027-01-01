@@ -1,9 +1,6 @@
 import { createHandler } from './worker.mjs'
-import pve from '../dist/db/pve.json'
-import pvp from '../dist/db/pvp.json'
-import pvps from '../dist/db/pvps.json'
+import snapshot from '../../../apps/miniprogram/miniprogram/generated/snapshot.js'
 
-const assets = { '/db/pve.json': pve, '/db/pvp.json': pvp, '/db/pvps.json': pvps }
 const handler = createHandler()
 const windows = new Map()
 const CHAT_LIMITER = {
@@ -17,6 +14,7 @@ const CHAT_LIMITER = {
     return { success: ++windows.get(key).count <= 6 }
   },
 }
+const modeMap = { '/db/pve.json': 'pve', '/db/pvp.json': 'pvp', '/db/pvps.json': 'pvps' }
 export function onRequest({ request, env }) {
   // The platform IP replaces any caller-supplied forwarding header.
   return handler(
@@ -26,7 +24,12 @@ export function onRequest({ request, env }) {
       LLM_BASE_URL: env.LLM_BASE_URL,
       LLM_API_KEY: env.LLM_API_KEY,
       CHAT_LIMITER,
-      ASSETS: { fetch: (r) => new Response(assets[new URL(r.url).pathname] || null) },
+      ASSETS: {
+        fetch: (r) => {
+          const mode = modeMap[new URL(r.url).pathname]
+          return mode ? Response.json(snapshot(mode)) : new Response(null, { status: 404 })
+        },
+      },
     },
     request.eo?.clientIp || ''
   )

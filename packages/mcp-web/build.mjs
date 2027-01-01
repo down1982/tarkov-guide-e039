@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { snapshot } from '../shared/snapshot.mjs'
 const root = 'packages/mcp-web/'
 const out = root + 'dist/'
@@ -7,7 +7,9 @@ mkdirSync(out + 'db', { recursive: true })
 cpSync('data', out + 'data', { recursive: true })
 for (const mode of ['pve', 'pvp', 'pvps'])
   writeFileSync(out + 'db/' + mode + '.json', JSON.stringify(snapshot(mode)))
-for (const file of ['index.html', 'style.css', '_headers']) cpSync(root + 'web/' + file, out + file)
+for (const file of ['index.html', 'style.css', '_headers', 'icon.svg', 'apple-touch-icon.png']) {
+  if (existsSync(root + 'web/' + file)) cpSync(root + 'web/' + file, out + file)
+}
 writeFileSync(
   out + 'llms.txt',
   readFileSync('data/llms.txt', 'utf8').replaceAll(

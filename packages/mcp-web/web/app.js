@@ -5,6 +5,8 @@ const {
   planRoute,
   evaluateModifiers,
   randomizeModifiers,
+  getMapInfo,
+  searchAmmo,
 } = require('../../shared/query')
 const { normalizeProgress, applyProgress } = require('../../shared/progress')
 const $ = (id) => document.getElementById(id)
@@ -22,7 +24,9 @@ const selectedModifiers = new Set()
 
 const labels = {
   tasks: '任务、地图、商人或黑话（如 3x4 / 俄商 / 末路）',
-  items: '物品名或中文黑话（如 显卡 / 大灯 / 大包 / U盘）',
+  items: '物品、钥匙、护甲或黑话（如 显卡 / 大灯 / 红卡 / 314）',
+  ammo: '弹药名或口径（如 M855A1 / 7N39 / 12/70 / 箭形弹）',
+  maps: '地图名、英文名或 Boss 黑话（如 末路 / 三狗 / 导游 / 疗养院）',
   hideout: '设施名称或黑话（如 工作台 / 洗脚圈 / 矿场）',
   guides: '标题、机制或关键词（如 末路 / UNTAR / Kappa）',
 }
@@ -34,6 +38,25 @@ const types = {
   mark: '标记',
   buildWeapon: '改装',
   useItem: '使用',
+  key: '任务必带钥匙',
+}
+
+const catLabels = {
+  keys: '钥匙/门卡',
+  barter: '以物易物',
+  meds: '医疗物资',
+  injectors: '针剂/兴奋剂',
+  provisions: '食品/饮品',
+  container: '收纳容器',
+  armor: '防弹衣',
+  armorPlate: '防弹插板',
+  helmet: '头盔',
+  headphones: '战术耳机',
+  backpack: '背包',
+  rig: '战术胸挂',
+  grenade: '投掷物',
+  specialSlot: '特殊槽位',
+  gun: '武器',
 }
 
 const statusLabels = { complete: '完成', active: '进行中', failed: '失败' }
@@ -170,6 +193,26 @@ function showRouteSummary() {
     'detail-note'
   )
 
+  if (route.mapBrief) {
+    const b = route.mapBrief
+    const briefSec = makeSection('本图基础情报', `${b.duration} 分钟 · ${b.players} 人`)
+    if (b.bosses?.length) {
+      addLine(
+        briefSec,
+        'Boss / 特殊势力',
+        b.bosses
+          .slice(0, 6)
+          .map((x) => [x.name + ' ' + x.chance + '%', x.chance >= 100 ? 'badge-rose' : 'badge-count'])
+      )
+    }
+    if (b.pmcExtracts?.length) {
+      add(briefSec, 'p', 'PMC / 通用撤离：' + b.pmcExtracts.join(' · '), 'detail-note')
+    }
+    if (b.transits?.length) {
+      add(briefSec, 'p', '可转图（Transit）：' + b.transits.join(' · '), 'detail-note')
+    }
+  }
+
   const keySec = makeSection('必带钥匙清单', route.requiredKeys.length)
   if (route.requiredKeys.length) {
     const chips = add(keySec, 'div', '', 'chip-list')
@@ -269,7 +312,12 @@ function show(row) {
     const adv = keepAdvice(row)
     addEyebrows([
       [row.short, ''],
+      [catLabels[row.cat] || '', ''],
       [adv.slots + ' 格', ''],
+      [row.ac ? row.ac + ' 级甲' : '', 'is-accent'],
+      [row.dur ? '耐久 ' + row.dur : '', ''],
+      [row.cap ? row.cap + ' 格容量' : '', ''],
+      [row.noEar ? '阻挡耳机' : '', 'is-indigo'],
       [
         adv.verdict,
         adv.priority === 'critical'
@@ -309,11 +357,14 @@ function show(row) {
         `按当前导入的进度，该物品的 ${row.completedUses || 0} 项任务/藏身处需求均已完成，余量可直接变现。`,
         'detail-note'
       )
+    } else if (!row.uses.length && row.loot) {
+      add(sec, 'p', '当前模式下无任务或藏身处消耗记录，可按需使用或对照上方单格收益直接变现。', 'detail-note')
     } else {
       for (const u of row.uses) {
         const badges = []
         if (u.count) badges.push(['× ' + u.count, 'badge-count'])
         if (u.fir) badges.push(['FIR', 'badge-fir'])
+        if (u.usage === 'key') badges.push(['钥匙', 'badge-count'])
         const action = u.level ? 'Lv.' + u.level : types[u.type] || u.type
         const note = (u.choices ? '（可选之一）' : '') + (u.optional ? '（可选）' : '')
         addLine(sec, u.name + ' · ' + action + note, badges)
@@ -322,6 +373,153 @@ function show(row) {
         add(sec, 'p', `已自动隐藏 ${row.completedUses} 项已完成任务/藏身处用途。`, 'detail-note')
       }
       add(sec, 'p', '同一任务的寻找与上交可能共用一批物品。', 'detail-note')
+    }
+
+    const outCrafts = (db.crafts || []).filter((c) => c.out.id === row.id)
+    if (outCrafts.length) {
+      const cSec = makeSection('藏身处可制造（产出为 FIR）', outCrafts.length)
+      for (const c of outCrafts.slice(0, 6)) {
+        const mins = Math.ceil((c.sec || 0) / 60)
+        const mats = c.in.map((r) => `${r.name} ×${r.count}`).join(' + ') || '无需材料'
+        addLine(cSec, `${c.station} Lv.${c.level}：${mats}`, [
+          ['产出 ×' + c.out.count, 'badge-fir'],
+          [mins > 0 ? mins + 'm' : '瞬时', ''],
+        ])
+      }
+    }
+
+    const outBarters = (db.barters || []).filter((b) => b.out.id === row.id)
+    if (outBarters.length) {
+      const bSec = makeSection('商人以物易物兑换', outBarters.length)
+      for (const b of outBarters.slice(0, 8)) {
+        const mats = b.in.map((r) => `${r.name} ×${r.count}`).join(' + ')
+        const badges = [[`${b.trader} LL${b.level}`, 'badge-count']]
+        if (b.task) badges.push(['需任务：' + b.task, 'badge-season'])
+        addLine(bSec, mats + (b.out.count > 1 ? ` → ×${b.out.count}` : ''), badges)
+      }
+    }
+  } else if (tab === 'ammo') {
+    addEyebrows([
+      [row.caliber, ''],
+      [row.armorClass, row.pen >= 50 ? 'is-accent' : row.pen >= 40 ? 'is-emerald' : ''],
+      [row.tracer ? '曳光弹' : '', 'is-indigo'],
+      [row.noFlea ? '禁跳蚤' : '', ''],
+    ])
+    add(panel, 'h1', row.name)
+
+    const grid = add(panel, 'div', '', 'stat-grid')
+    for (const [label, val, cls] of [
+      ['穿甲值', String(row.pen), row.pen >= 50 ? 'is-accent' : row.pen >= 40 ? 'is-emerald' : ''],
+      ['肉伤', row.pellets ? `${row.dmg}×${row.pellets} (${row.totalDmg})` : String(row.dmg), ''],
+      ['护甲伤害', row.armorDmg + '%', ''],
+      ['初速', row.speed + ' m/s', ''],
+    ]) {
+      const card = add(grid, 'div', '', 'stat-card')
+      add(card, 'span', label, 'stat-label')
+      add(card, 'span', val, 'stat-value ' + cls)
+    }
+
+    const econSec = makeSection('模式参考价 · ' + mode.toUpperCase(), row.armorClass)
+    addLine(
+      econSec,
+      '跳蚤均价 / 流通性',
+      row.flea
+        ? [[fmtRub(row.flea) + '/发', 'badge-count']]
+        : [[row.noFlea ? '禁跳蚤' : '当前模式暂无跳蚤价', '']]
+    )
+
+    const outCrafts = (db.crafts || []).filter((c) => c.out.id === row.id)
+    if (outCrafts.length) {
+      const cSec = makeSection('藏身处可制造（FIR）', outCrafts.length)
+      for (const c of outCrafts.slice(0, 6)) {
+        const mins = Math.ceil((c.sec || 0) / 60)
+        const mats = c.in.map((r) => `${r.name} ×${r.count}`).join(' + ')
+        addLine(cSec, `${c.station} Lv.${c.level}：${mats}`, [
+          ['产出 ×' + c.out.count, 'badge-fir'],
+          [mins + 'm', ''],
+        ])
+      }
+    }
+
+    const outBarters = (db.barters || []).filter((b) => b.out.id === row.id)
+    if (outBarters.length) {
+      const bSec = makeSection('商人兑换', outBarters.length)
+      for (const b of outBarters.slice(0, 6)) {
+        const mats = b.in.map((r) => `${r.name} ×${r.count}`).join(' + ')
+        const badges = [[`${b.trader} LL${b.level}`, 'badge-count']]
+        if (b.task) badges.push(['需任务：' + b.task, 'badge-season'])
+        addLine(bSec, `${mats} → ×${b.out.count}`, badges)
+      }
+    }
+  } else if (tab === 'maps') {
+    const mapTaskCount = (db.tasks || []).filter((t) => (t.maps || []).includes(row.name)).length
+    addEyebrows([
+      [mode.toUpperCase(), mode === 'pvps' ? 'is-indigo' : mode === 'pve' ? 'is-emerald' : ''],
+      [row.duration + ' 分钟', 'is-accent'],
+      [row.players + ' 人', ''],
+      [row.maxLevel && row.maxLevel < 99 ? '≤ Lv.' + row.maxLevel : '', ''],
+      [row.minLevel ? '≥ Lv.' + row.minLevel : '', 'is-indigo'],
+    ])
+    add(panel, 'h1', row.name)
+
+    if (mapTaskCount > 0) {
+      const actions = add(panel, 'div', '', 'detail-actions')
+      const jumpBtn = add(actions, 'button', `查看本图 ${mapTaskCount} 个任务与进图路线 →`, 'action-pill')
+      jumpBtn.type = 'button'
+      jumpBtn.onclick = () => {
+        const taskTab = document.querySelector('[data-tab="tasks"]')
+        if (taskTab) select('[data-tab]', taskTab)
+        tab = 'tasks'
+        $('q').value = ''
+        $('map').value = row.name
+        render()
+        showRouteSummary()
+      }
+    }
+
+    const bossSec = makeSection('Boss 与特殊势力刷新率 · ' + mode.toUpperCase(), (row.bosses || []).length)
+    if (row.bosses?.length) {
+      for (const b of row.bosses) {
+        addLine(bossSec, b.name, [
+          [b.chance + '%', b.chance >= 100 ? 'badge-rose' : b.chance >= 50 ? 'badge-count' : ''],
+        ])
+      }
+    } else {
+      add(bossSec, 'p', '当前模式该地图无固定 Boss 刷新配置。', 'detail-note')
+    }
+
+    const pmcExtracts = (row.extracts || []).filter((e) => e.faction !== 'scav')
+    const pmcSec = makeSection('PMC / 通用撤离点', pmcExtracts.length)
+    if (pmcExtracts.length) {
+      for (const e of pmcExtracts) {
+        addLine(pmcSec, e.name, [
+          [e.faction === 'shared' ? '通用' : 'PMC', e.faction === 'shared' ? 'badge-fir' : 'badge-count'],
+        ])
+      }
+    } else {
+      add(pmcSec, 'p', '特殊剧情/活动地图或撤离点随任务动态触发。', 'detail-note')
+    }
+
+    const scavExtracts = (row.extracts || []).filter((e) => e.faction === 'scav')
+    if (scavExtracts.length) {
+      const scavSec = makeSection('Scav 撤离点', scavExtracts.length)
+      const chips = add(scavSec, 'div', '', 'chip-list')
+      for (const e of scavExtracts) add(chips, 'span', e.name, 'badge')
+    }
+
+    if (row.transits?.length) {
+      const trSec = makeSection('转图通道（Transit）', row.transits.length)
+      const chips = add(trSec, 'div', '', 'chip-list')
+      for (const dest of row.transits) {
+        const targetMap = (db.maps || []).find((m) => m.name === dest)
+        if (targetMap) {
+          const btn = add(chips, 'button', '前往 ' + dest, 'link')
+          btn.type = 'button'
+          btn.onclick = () => show(targetMap)
+        } else {
+          add(chips, 'span', dest, 'badge')
+        }
+      }
     }
   } else if (tab === 'hideout') {
     addEyebrows([
@@ -346,6 +544,24 @@ function show(row) {
         addLine(sec, m.name, badges)
       }
       if (!l.materials.length) add(sec, 'p', '无需材料', 'detail-note')
+    }
+    const stationCrafts = (db.crafts || [])
+      .filter((c) => c.station === row.name)
+      .sort((a, b) => a.level - b.level || a.out.name.localeCompare(b.out.name, 'zh-CN'))
+    if (stationCrafts.length) {
+      const cSec = makeSection('本设施可制造 FIR 配方', stationCrafts.length)
+      for (const c of stationCrafts.slice(0, 30)) {
+        const mats = c.in.map((r) => `${r.name} ×${r.count}`).join(' + ') || '自动产出'
+        addLine(cSec, `${c.out.name} ×${c.out.count} ← ${mats}`, [['Lv.' + c.level, 'badge-fir']])
+      }
+      if (stationCrafts.length > 30) {
+        add(
+          cSec,
+          'p',
+          `仅展示前 30 条（共 ${stationCrafts.length} 条），可在「留物」或「弹药」页按具体物品反查完整配方。`,
+          'detail-note'
+        )
+      }
     }
   } else {
     addEyebrows([
@@ -389,6 +605,20 @@ function populateFilters() {
     }
     mapEl.value = maps.includes(prevMap) ? prevMap : ''
   }
+  const calEl = $('caliber')
+  if (calEl) {
+    const prevCal = calEl.value
+    const calibers = Array.from(new Set((db.ammo || []).map((a) => a.caliber).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b, 'en')
+    )
+    calEl.replaceChildren()
+    add(calEl, 'option', '全部口径').value = ''
+    for (const c of calibers) {
+      const opt = add(calEl, 'option', c)
+      opt.value = c
+    }
+    calEl.value = calibers.includes(prevCal) ? prevCal : ''
+  }
 }
 
 function more(start) {
@@ -410,7 +640,29 @@ function more(start) {
       add(meta, 'span', (row.short || '') + (perSlot ? ' · ' + fmtShortRub(perSlot) + '/格' : ''))
       if (adv.priority === 'done') add(meta, 'span', '已清可卖', 'badge badge-fir')
       else if (adv.priority === 'critical') add(meta, 'span', '必留', 'badge badge-count')
+      else if (adv.priority === 'loot') add(meta, 'span', catLabels[row.cat] || '可卖', 'badge')
       else if (row.fir) add(meta, 'span', 'FIR', 'badge badge-fir')
+      else if (row.uses.some((u) => u.usage === 'key')) add(meta, 'span', '任务钥匙', 'badge badge-count')
+    } else if (tab === 'ammo') {
+      const dmgText = row.pellets ? `${row.dmg}×${row.pellets}` : String(row.dmg)
+      add(meta, 'span', `${row.caliber} · 肉伤 ${dmgText} · ${row.speed}m/s`)
+      add(
+        meta,
+        'span',
+        '穿 ' + row.pen,
+        'badge ' + (row.pen >= 50 ? 'badge-count' : row.pen >= 40 ? 'badge-fir' : '')
+      )
+    } else if (tab === 'maps') {
+      add(meta, 'span', `${row.duration}m · ${row.players} 人`)
+      if (row.bosses?.length) {
+        const top = row.bosses[0]
+        add(
+          meta,
+          'span',
+          `${top.name} ${top.chance}%`,
+          'badge ' + (top.chance >= 100 ? 'badge-rose' : 'badge-count')
+        )
+      }
     } else if (tab === 'hideout') {
       add(meta, 'span', (row.levels?.length || 0) + ' 个等级')
     } else {
@@ -576,6 +828,7 @@ function render() {
   $('seasonLabel').hidden = tab !== 'tasks' || mode !== 'pvps'
   $('routeBtn').hidden = tab !== 'tasks' || !$('map').value
   $('firLabel').hidden = $('usage').hidden = tab !== 'items'
+  $('caliber').hidden = $('minPen').hidden = tab !== 'ammo'
   const showProgressCtrl = ['tasks', 'items', 'hideout'].includes(tab)
   $('progressBtn').hidden = !showProgressCtrl
   if (!showProgressCtrl) {
@@ -589,15 +842,49 @@ function render() {
   }
   if (tab === 'chat' || !db) return
   $('q').placeholder = '搜索' + labels[tab] + '…'
-  rows = search(db, tab, {
-    query: $('q').value,
-    map: tab === 'tasks' ? $('map').value : '',
-    trader: tab === 'tasks' ? $('trader').value : '',
-    kappa_only: $('kappa').checked,
-    season_only: mode === 'pvps' && $('season').checked,
-    fir_only: $('fir').checked,
-    usage: $('usage').value,
-  })
+  if (tab === 'ammo') {
+    rows = searchAmmo(db, {
+      query: $('q').value,
+      caliber: $('caliber').value,
+      min_pen: Number($('minPen').value) || 0,
+      limit: 300,
+    }).results
+  } else if (tab === 'maps') {
+    const q = $('q').value.trim()
+    if (!q) {
+      rows = db.maps || []
+    } else {
+      const byMap = getMapInfo(db, { map: q }).results
+      const byBoss = getMapInfo(db, { boss: q }).results
+      const seen = new Set()
+      rows = []
+      for (const m of [...byMap, ...byBoss]) {
+        if (!seen.has(m.id)) {
+          seen.add(m.id)
+          rows.push(m)
+        }
+      }
+      if (!rows.length) {
+        const lq = q.toLowerCase()
+        rows = (db.maps || []).filter((m) =>
+          [m.name, m.slug, ...(m.extracts || []).map((e) => e.name), ...(m.transits || [])]
+            .join(' ')
+            .toLowerCase()
+            .includes(lq)
+        )
+      }
+    }
+  } else {
+    rows = search(db, tab, {
+      query: $('q').value,
+      map: tab === 'tasks' ? $('map').value : '',
+      trader: tab === 'tasks' ? $('trader').value : '',
+      kappa_only: $('kappa').checked,
+      season_only: mode === 'pvps' && $('season').checked,
+      fir_only: $('fir').checked,
+      usage: $('usage').value,
+    })
+  }
   $('count').textContent = rows.length + ' 条记录'
   $('results').replaceChildren()
   $('results').parentNode.scrollTop = 0
@@ -652,12 +939,14 @@ for (const b of document.querySelectorAll('[data-mode]'))
 for (const b of document.querySelectorAll('[data-tab]'))
   b.onclick = () => {
     select('[data-tab]', b)
+    b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     tab = b.dataset.tab
     $('q').value = ''
     render()
   }
 
-for (const id of ['q', 'map', 'trader', 'usage', 'fir', 'kappa', 'season']) $(id).oninput = render
+for (const id of ['q', 'map', 'trader', 'usage', 'fir', 'kappa', 'season', 'caliber', 'minPen'])
+  $(id).oninput = render
 $('routeBtn').onclick = showRouteSummary
 for (const id of ['modQ', 'modType']) $(id).oninput = renderModifiers
 $('modClear').onclick = () => {
