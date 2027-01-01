@@ -62,6 +62,8 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 |search_crafts|`{"query":"LEDX","role":"output"}` 的医疗站 FIR 制造配方与材料清单|
 |search_barters|`{"query":"UNTAR","trader":"Peacekeeper"}` 的 UNTAR 容器与商人以物易物兑换条件|
 |get_traders_and_prestige|`{"mode":"pve","trader":"Prapor"}` 的 LL1–LL4 门槛与 Prestige 1–6 晋升要求|
+|render_visual_guide|`{"topic":"raid_brief","mode":"pve","map":"末路"}` 的 Mermaid 行动图、Boss 威胁条与战前勾选清单|
+|prompts/list & prompts/get|核对 `raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout` 4 套内置指引模板|
 
 ## 3　EdgeOne Pages / Makers
 

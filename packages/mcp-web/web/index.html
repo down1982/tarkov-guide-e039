@@ -43,6 +43,7 @@
           <button type="button" data-tab="hideout" aria-pressed="false">藏身处</button>
           <button type="button" data-tab="guides" aria-pressed="false">攻略</button>
           <button type="button" data-tab="modifiers" aria-pressed="false">词条</button>
+          <button type="button" data-tab="agent" aria-pressed="false">Agent</button>
           <button type="button" data-tab="chat" aria-pressed="false" class="nav-tab-ai">
             <svg
               width="14"
@@ -232,6 +233,163 @@
         <div id="modBody" class="mod-scroll"></div>
       </section>
 
+      <section hidden id="agent" class="agent-shell">
+        <div class="agent-scroll">
+          <div class="agent-hero">
+            <div class="agent-hero-head">
+              <div>
+                <div class="chat-eyebrow">REMOTE MCP · 14 只读工具 + 4 可视化 PROMPTS</div>
+                <h1>Agent 可视化接入与行动指引</h1>
+                <p class="chat-sub">
+                  不止提供原始 JSON 数据：内置 <code>render_visual_guide</code> 与 4 套标准 MCP
+                  Prompts，自动为你的 AI 客户端生成进图路线图、任务前置拓扑、穿甲刻度天梯与留卖决策卡。
+                </p>
+              </div>
+              <div class="agent-pills">
+                <span class="badge badge-fir">纯只读 · 零外挂</span>
+                <span class="badge badge-count">三模式严格隔离</span>
+                <span class="badge badge-season">Mermaid + 表格指引</span>
+                <span class="badge">零落库隐私保护</span>
+              </div>
+            </div>
+
+            <div class="arch-flow" aria-label="Agent 接入工作流示意图">
+              <div class="arch-node">
+                <span class="arch-step">01 · 数据底座</span>
+                <strong>tarkov.dev 三模式同步</strong>
+                <span class="arch-meta">1,568 物品 · 18 地图 · 201 弹药 · 1,099 制造/兑换</span>
+              </div>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <div class="arch-node is-highlight">
+                <span class="arch-step">02 · 本站边缘 MCP</span>
+                <strong id="agentEndpointBadge">/mcp</strong>
+                <span class="arch-meta">14 只读工具 · 4 指引 Prompts · 可选只读进度过滤</span>
+              </div>
+              <span class="arch-arrow" aria-hidden="true">→</span>
+              <div class="arch-node">
+                <span class="arch-step">03 · 你的 AI 客户端</span>
+                <strong>Codex / Claude / Cursor / Cherry</strong>
+                <span class="arch-meta">直接呈现路线流程图、穿甲条形图与必带钥匙清单</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="agent-grid-2">
+            <section class="agent-card">
+              <div class="agent-card-head">
+                <h2>3 步接入你的 AI 客户端</h2>
+                <span class="badge badge-count">自动匹配当前地址</span>
+              </div>
+              <div class="client-tabs" role="group" aria-label="选择 AI 客户端">
+                <button type="button" data-client="codex" aria-pressed="true">Codex CLI</button>
+                <button type="button" data-client="claude" aria-pressed="false">Claude Code</button>
+                <button type="button" data-client="cursor" aria-pressed="false">Cursor / Antigravity</button>
+                <button type="button" data-client="cherry" aria-pressed="false">Cherry Studio</button>
+                <button type="button" data-client="llms" aria-pressed="false">llms.txt / HTTP</button>
+              </div>
+              <label class="check-pill agent-opt" id="agentTokenOpt">
+                <input type="checkbox" id="agentWithToken" />
+                <span>附带 TarkovTracker 个人进度请求头（可选）</span>
+              </label>
+              <div class="code-box">
+                <div class="code-bar">
+                  <span id="agentClientHint" class="code-hint">终端运行一行即可完成接入</span>
+                  <span class="copy-wrap">
+                    <button
+                      type="button"
+                      class="copy-btn"
+                      id="agentCopySnippet"
+                      command="--copy"
+                      commandfor="agentSnippet"
+                      aria-label="复制客户端接入配置"
+                    >
+                      复制配置
+                    </button>
+                    <span class="copy-tip" role="status"></span>
+                  </span>
+                </div>
+                <pre tabindex="0"><code id="agentSnippet"></code></pre>
+              </div>
+              <p class="detail-note" id="agentStepNote">
+                接入后在对话中直接说「用 tarkov-e039 帮我生成 PvE 海关进图作战简报」即可触发可视化指引。
+              </p>
+            </section>
+
+            <section class="agent-card">
+              <div class="agent-card-head">
+                <h2>推荐直接这样问 Agent</h2>
+                <span class="badge badge-fir">支持中文黑话</span>
+              </div>
+              <div id="agentAskList" class="ask-list"></div>
+            </section>
+          </div>
+
+          <section class="agent-card">
+            <div class="agent-card-head">
+              <div>
+                <h2>可视化指引演练场（实时调用本站 <code>/mcp</code>）</h2>
+                <p class="detail-note">
+                  无需先配置客户端：点击下方任一场景，浏览器直接发起标准 MCP JSON-RPC
+                  请求并实时渲染图形化预览、Markdown/Mermaid 源码与原始响应。
+                </p>
+              </div>
+              <div class="view-switch" role="group" aria-label="预览视图">
+                <button type="button" data-agent-view="visual" aria-pressed="true">图形化预览</button>
+                <button type="button" data-agent-view="markdown" aria-pressed="false">
+                  Markdown / Mermaid
+                </button>
+                <button type="button" data-agent-view="json" aria-pressed="false">原始 JSON-RPC</button>
+              </div>
+            </div>
+
+            <div class="preset-bar" id="agentPresets"></div>
+
+            <div class="sandbox-meta">
+              <span id="agentRunStatus" class="count" aria-live="polite"
+                >点击上方场景或下方任意工具开始试跑</span
+              >
+              <span class="copy-wrap">
+                <button
+                  type="button"
+                  class="copy-btn"
+                  id="agentCopyOut"
+                  command="--copy"
+                  commandfor="agentOutCopySrc"
+                  aria-label="复制当前指引内容"
+                >
+                  复制输出
+                </button>
+                <span class="copy-tip" role="status"></span>
+              </span>
+            </div>
+
+            <div id="agentVisualOut" class="sandbox-visual"></div>
+            <pre
+              hidden
+              id="agentCodeOut"
+              class="sandbox-pre"
+              tabindex="0"
+            ><code id="agentOutCopySrc"></code></pre>
+          </section>
+
+          <section class="agent-card">
+            <div class="agent-card-head">
+              <h2>内置 4 套可视化 Prompts（支持 MCP Prompts 的客户端可直接选）</h2>
+              <span class="badge badge-season">prompts/list · prompts/get</span>
+            </div>
+            <div id="agentPromptsGrid" class="tool-grid"></div>
+          </section>
+
+          <section class="agent-card">
+            <div class="agent-card-head">
+              <h2>14 个只读 MCP 工具能力地图（点任一工具即刻试跑）</h2>
+              <span class="badge">readOnlyHint: true</span>
+            </div>
+            <div id="agentToolsGrid" class="tool-grid"></div>
+          </section>
+        </div>
+      </section>
+
       <section hidden id="chat" class="chat-shell">
         <div class="chat-card">
           <div class="chat-header">
@@ -308,6 +466,7 @@
           <span class="sep">·</span>
           <span>MCP 端点 <code id="mcpPath">/mcp</code></span>
           <button type="button" id="copyMcpBtn" class="copy-btn">复制地址</button>
+          <button type="button" id="openAgentBtn" class="copy-btn">接入指引 ↗</button>
         </span>
       </div>
     </footer>

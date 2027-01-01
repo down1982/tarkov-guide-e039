@@ -480,9 +480,20 @@ function show(row) {
     const bossSec = makeSection('Boss 与特殊势力刷新率 · ' + mode.toUpperCase(), (row.bosses || []).length)
     if (row.bosses?.length) {
       for (const b of row.bosses) {
-        addLine(bossSec, b.name, [
-          [b.chance + '%', b.chance >= 100 ? 'badge-rose' : b.chance >= 50 ? 'badge-count' : ''],
-        ])
+        const lineEl = addLine(bossSec, b.name, [])
+        const meter = add(lineEl, 'div', '', 'meter-row')
+        const bar = document.createElement('progress')
+        bar.className = 'meter-bar ' + (b.chance >= 100 ? 'is-rose' : b.chance >= 50 ? '' : 'is-emerald')
+        bar.max = 100
+        bar.value = b.chance
+        bar.setAttribute('aria-label', `${b.name} 刷新率 ${b.chance}%`)
+        meter.append(bar)
+        add(
+          meter,
+          'span',
+          b.chance + '%',
+          'badge ' + (b.chance >= 100 ? 'badge-rose' : b.chance >= 50 ? 'badge-count' : '')
+        )
       }
     } else {
       add(bossSec, 'p', '当前模式该地图无固定 Boss 刷新配置。', 'detail-note')
@@ -821,7 +832,8 @@ function syncActiveDb() {
 function render() {
   $('chat').hidden = tab !== 'chat'
   $('modifiers').hidden = tab !== 'modifiers'
-  $('lookup').hidden = tab === 'chat' || tab === 'modifiers'
+  $('agent').hidden = tab !== 'agent'
+  $('lookup').hidden = tab === 'chat' || tab === 'modifiers' || tab === 'agent'
   $('map').hidden = tab !== 'tasks'
   $('trader').hidden = tab !== 'tasks'
   $('kappaLabel').hidden = tab !== 'tasks'
@@ -838,6 +850,10 @@ function render() {
 
   if (tab === 'modifiers') {
     renderModifiers()
+    return
+  }
+  if (tab === 'agent') {
+    ensureAgentWorkspace()
     return
   }
   if (tab === 'chat' || !db) return
@@ -1044,7 +1060,59 @@ for (const chip of document.querySelectorAll('[data-sample]')) {
 }
 
 const mcpUrl = appUrl('mcp')
+const llmsUrl = appUrl('llms.txt')
 if ($('mcpPath')) $('mcpPath').textContent = mcpUrl.pathname
+if ($('agentEndpointBadge')) $('agentEndpointBadge').textContent = mcpUrl.pathname
+
+// Modern Web Guidance copy-button handler (Invoker Commands + progressive fallback + role="status" live region)
+const copyTimers = new WeakMap()
+let lastCopyAnnounce = ''
+function reportCopy(button, ok) {
+  const tip = button.nextElementSibling
+  if (!tip) return
+  clearTimeout(copyTimers.get(button))
+  let msg = ok ? '已复制' : '复制失败'
+  if (msg === lastCopyAnnounce) msg += '\u00A0'
+  lastCopyAnnounce = msg
+  tip.textContent = ''
+  requestAnimationFrame(() => {
+    tip.textContent = msg
+  })
+  copyTimers.set(
+    button,
+    setTimeout(() => {
+      tip.textContent = ''
+    }, 1800)
+  )
+}
+async function copyFromTarget(button, target) {
+  const text = target.matches('input, textarea') ? target.value : target.textContent.trim()
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    reportCopy(button, true)
+  } catch {
+    reportCopy(button, false)
+  }
+}
+if ('CommandEvent' in window) {
+  document.addEventListener(
+    'command',
+    (e) => {
+      if (e.command === '--copy') copyFromTarget(e.source, e.target)
+    },
+    true
+  )
+} else {
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented) return
+    const btn = e.target.closest('button[command="--copy"]')
+    if (!btn) return
+    const target = document.getElementById(btn.getAttribute('commandfor'))
+    if (target) copyFromTarget(btn, target)
+  })
+}
+
 const copyMcpBtn = $('copyMcpBtn')
 if (copyMcpBtn) {
   copyMcpBtn.onclick = async () => {
@@ -1059,6 +1127,524 @@ if (copyMcpBtn) {
       copyMcpBtn.textContent = url
     }
   }
+}
+
+const openAgentBtn = $('openAgentBtn')
+if (openAgentBtn) {
+  openAgentBtn.onclick = () => {
+    const agentTab = document.querySelector('[data-tab="agent"]')
+    if (agentTab) select('[data-tab]', agentTab)
+    tab = 'agent'
+    render()
+  }
+}
+
+let agentClient = 'codex'
+let agentView = 'visual'
+let agentInitialized = false
+let lastAgentPayload = null
+let rpcSeq = 100
+
+function renderClientSnippet() {
+  const withToken = $('agentWithToken').checked
+  const tokenPrefix = mode === 'pvps' ? 'SZN_' : mode === 'pvp' ? 'PVP_' : 'PVE_'
+  const tokenPlaceholder = tokenPrefix + '你的只读Token'
+  const url = mcpUrl.href
+  $('agentTokenOpt').hidden = agentClient === 'llms'
+
+  let snippet = ''
+  let hint = ''
+  let note = ''
+  if (agentClient === 'codex') {
+    hint = '终端运行一行命令（或写入 ~/.codex/config.toml）'
+    snippet = withToken
+      ? `[mcp_servers.tarkov-e039]\nurl = "${url}"\nhttp_headers = { "X-TarkovTracker-Token" = "${tokenPlaceholder}" }`
+      : `codex mcp add tarkov-e039 --url ${url}`
+    note = '接入后直接说：「用 tarkov-e039 帮我生成 PvE 海关进图作战简报」或调用 render_visual_guide。'
+  } else if (agentClient === 'claude') {
+    hint = 'Claude Code CLI 一键注册远程 Streamable HTTP MCP'
+    snippet = withToken
+      ? `claude mcp add --transport http tarkov-e039 ${url} \\\n  --header "X-TarkovTracker-Token: ${tokenPlaceholder}"`
+      : `claude mcp add --transport http tarkov-e039 ${url}`
+    note = '支持自动发现 14 个只读工具与 4 套 /mcp 可视化 Prompts 模板。'
+  } else if (agentClient === 'cursor') {
+    hint = '粘贴到 Cursor / Antigravity MCP 配置文件（mcp.json）'
+    const entry = withToken ? { url, headers: { 'X-TarkovTracker-Token': tokenPlaceholder } } : { url }
+    snippet = JSON.stringify({ mcpServers: { 'tarkov-guide-e039': entry } }, null, 2)
+    note = '保存配置后即可在聊天中让 Agent 自动查留物、排路线并画 Mermaid 任务拓扑图。'
+  } else if (agentClient === 'cherry') {
+    hint = 'Cherry Studio → 设置 → MCP 服务器 → 添加 Streamable HTTP'
+    snippet = [
+      `名称：tarkov-guide-e039`,
+      `类型：Streamable HTTP`,
+      `URL：${url}`,
+      withToken
+        ? `自定义请求头：X-TarkovTracker-Token: ${tokenPlaceholder}`
+        : `鉴权：无需 API Key（公开只读）`,
+    ].join('\n')
+    note = '开启后在对话工具栏勾选 tarkov-guide-e039，即可调用全部 14 个工具与 4 套可视化 Prompts。'
+  } else {
+    hint = '无需 MCP 协议的轻量 Agent / 知识库直连入口'
+    snippet = [
+      `# Agent 标准目录（llms.txt）`,
+      llmsUrl.href,
+      ``,
+      `# 实时版本与模式统计（Manifest JSON）`,
+      appUrl('data/generated/manifest.json').href,
+      ``,
+      `# 三模式全量快照（单次 GET 拉取）`,
+      appUrl('db/' + mode + '.json').href,
+    ].join('\n')
+    note = '适用于支持网页读取、RAG 抓取或自定义脚本接入的任意 Agent 框架。'
+  }
+  $('agentClientHint').textContent = hint
+  $('agentSnippet').textContent = snippet
+  $('agentStepNote').textContent = note
+}
+
+for (const btn of document.querySelectorAll('[data-client]')) {
+  btn.onclick = () => {
+    select('[data-client]', btn)
+    agentClient = btn.dataset.client
+    renderClientSnippet()
+  }
+}
+$('agentWithToken').oninput = renderClientSnippet
+
+const AGENT_ASKS = [
+  {
+    q: '用 render_visual_guide 帮我生成 PvE 海关 15 级以内进图作战简报，列出必带钥匙和撤离点',
+    tag: '进图路线 + Mermaid 流程图',
+  },
+  {
+    q: '大灯和显卡在当前模式建议留还是卖？藏身处能不能造 FIR 版本？',
+    tag: '留卖决策卡 + FIR 制造',
+  },
+  {
+    q: '帮我拉一张 5.56x45 穿甲天梯表，标出能穿 4 级甲和 5 级甲的弹药及获取途径',
+    tag: '弹药穿甲刻度条',
+  },
+  {
+    q: 'PvPS 赛季 2 我想带「Kappa 协议」和「强化安全箱」，有没有互斥？还差多少点数？',
+    tag: '47 组互斥校验 + 点数天平',
+  },
+]
+
+const AGENT_PRESETS = [
+  {
+    label: '🧭 海关进图简报',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 'raid_brief', mode, map: '海关', max_level: 15 }),
+  },
+  {
+    label: '🧭 新图「末路」简报',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 'raid_brief', mode, map: '末路' }),
+  },
+  {
+    label: '🗂️ 收藏家前置拓扑',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 'task_tree', mode, query: '收藏家' }),
+  },
+  {
+    label: '💰 大灯留卖决策卡',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 'loot_card', mode, query: '大灯' }),
+  },
+  {
+    label: '🎯 5.56 穿甲天梯',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 'ammo_chart', mode, caliber: '5.56x45' }),
+  },
+  {
+    label: '🛡️ S2 词条冲突校验',
+    tool: 'render_visual_guide',
+    args: () => ({ topic: 's2_build', selected: ['Kappa 协议', '强化安全箱'] }),
+  },
+]
+
+const AGENT_PROMPTS = [
+  {
+    name: 'raid_prep_brief',
+    title: '进图作战简报',
+    desc: '按地图汇总任务、必带钥匙、Boss 威胁条与 Mermaid 路线图',
+    args: () => ({ map: '海关', mode }),
+  },
+  {
+    name: 'loot_keep_or_sell',
+    title: '局内留卖决策卡',
+    desc: '输出跳蚤 vs 商人单格对比、FIR 用途与制造/兑换替代',
+    args: () => ({ item: '大灯', mode }),
+  },
+  {
+    name: 'ammo_ballistics_chart',
+    title: '弹药穿甲天梯表',
+    desc: '按口径对比穿甲刻度条、护甲分级、肉伤与获取渠道',
+    args: () => ({ caliber: '5.56x45', mode }),
+  },
+  {
+    name: 's2_modifier_loadout',
+    title: '赛季 2 词条配点卡',
+    desc: '实时校验所选词条点数余额与 47 组互斥冲突',
+    args: () => ({ selected: 'Kappa 协议,无跳蚤市场' }),
+  },
+]
+
+const AGENT_TOOLS = [
+  {
+    name: 'render_visual_guide',
+    desc: '输出可视化行动指引（Mermaid 图 + 穿甲条 + 勾选清单）',
+    args: () => ({ topic: 'raid_brief', mode, map: '海关', max_level: 15 }),
+  },
+  {
+    name: 'plan_map_route',
+    desc: '按地图或任务列表串联规划单局路线、钥匙与地图情报',
+    args: () => ({ mode, map: '海关', max_level: 15 }),
+  },
+  {
+    name: 'search_tasks',
+    desc: '按关键词、商人、地图、等级与 Kappa/赛季条件查任务',
+    args: () => ({ mode, map: '末路' }),
+  },
+  {
+    name: 'get_task_detail',
+    desc: '查任务完整前置链、后续解锁、商人门槛与必带钥匙',
+    args: () => ({ mode, task_id_or_name: '收藏家' }),
+  },
+  {
+    name: 'search_items',
+    desc: '查留物/钥匙/护甲/容器价格、战斗属性与留卖建议',
+    args: () => ({ mode, query: '显卡' }),
+  },
+  {
+    name: 'get_map_info',
+    desc: '查 18 张地图时长、Boss 刷新率（支持三狗/导游）、撤离点与转图',
+    args: () => ({ mode, map: '末路' }),
+  },
+  {
+    name: 'search_ammo',
+    desc: '查 201 种弹药穿甲分级、肉伤、弹丸数、甲伤与初速',
+    args: () => ({ mode, query: 'M855A1', min_pen: 40 }),
+  },
+  {
+    name: 'search_crafts',
+    desc: '查 243 条藏身处 FIR 制造配方（按产出/原料/设施）',
+    args: () => ({ mode, query: 'LEDX', role: 'output' }),
+  },
+  {
+    name: 'search_barters',
+    desc: '查 850+ 条商人以物易物（含 LL 门槛与解锁任务）',
+    args: () => ({ mode, query: 'UNTAR', trader: 'Peacekeeper' }),
+  },
+  {
+    name: 'get_hideout_requirements',
+    desc: '查 27 个藏身处设施升级材料与前置设施',
+    args: () => ({ mode, station: '工作台', level: 2 }),
+  },
+  {
+    name: 'get_traders_and_prestige',
+    desc: '查 16 商人 LL1–LL4 门槛与 Prestige 1–6 晋升条件',
+    args: () => ({ mode, trader: 'Prapor' }),
+  },
+  {
+    name: 'get_s2_modifiers',
+    desc: '查赛季 2 6 全局 + 56 个人词条并校验 47 组互斥',
+    args: () => ({ selected: ['Kappa 协议', '强化安全箱'] }),
+  },
+  {
+    name: 'search_guides',
+    desc: '检索 1.4.0 机制、新图末路、Kappa 与 UNTAR 攻略',
+    args: () => ({ mode, tag: '末路' }),
+  },
+  { name: 'get_meta_manifest', desc: '读取同步版本、项目 UUID、三模式规模与攻略清单', args: () => ({}) },
+]
+
+function renderVisualSandbox() {
+  const vis = $('agentVisualOut')
+  const codeBox = $('agentCodeOut')
+  const copySrc = $('agentOutCopySrc')
+  if (!lastAgentPayload) {
+    vis.hidden = false
+    codeBox.hidden = true
+    vis.replaceChildren()
+    add(vis, 'p', '点击上方可视化场景或下方工具即可实时试跑。', 'detail-note')
+    copySrc.textContent = ''
+    return
+  }
+
+  const { kind, label, elapsed, reqBody, resBody } = lastAgentPayload
+  const sc = resBody?.result?.structuredContent
+  const mdText =
+    kind === 'prompt'
+      ? resBody?.result?.messages?.[0]?.content?.text || ''
+      : sc?.markdown || resBody?.result?.content?.[0]?.text || JSON.stringify(resBody, null, 2)
+  const rawJson = JSON.stringify({ request: reqBody, response: resBody }, null, 2)
+
+  copySrc.textContent = agentView === 'json' ? rawJson : mdText
+  $('agentRunStatus').textContent = `${label} · HTTP 200 · ${elapsed} ms`
+
+  if (agentView !== 'visual') {
+    vis.hidden = true
+    codeBox.hidden = false
+    copySrc.textContent = agentView === 'markdown' ? mdText : rawJson
+    return
+  }
+
+  vis.hidden = false
+  codeBox.hidden = true
+  vis.replaceChildren()
+
+  if (kind === 'prompt') {
+    const head = add(vis, 'div', '', 'vis-head')
+    add(head, 'h3', '内置 MCP Prompt：' + label)
+    add(head, 'span', 'prompts/get', 'badge badge-season')
+    add(vis, 'p', resBody?.result?.description || '', 'detail-note')
+    const pre = add(vis, 'pre', '', 'sandbox-pre')
+    add(pre, 'code', mdText)
+    return
+  }
+
+  if (!sc || sc.error) {
+    add(vis, 'p', sc?.error || '调用返回错误，请切换至原始 JSON 查看详情。', 'detail-note')
+    return
+  }
+
+  if (!sc.topic) {
+    const head = add(vis, 'div', '', 'vis-head')
+    add(head, 'h3', label + ' · 结构化返回摘要')
+    add(head, 'span', mode.toUpperCase(), 'badge badge-fir')
+    const pre = add(vis, 'pre', '', 'sandbox-pre')
+    add(pre, 'code', JSON.stringify(sc, null, 2))
+    return
+  }
+
+  const head = add(vis, 'div', '', 'vis-head')
+  add(head, 'h3', sc.title || label)
+  add(head, 'span', sc.mode || mode.toUpperCase(), 'badge badge-count')
+  if (sc.summary) add(vis, 'p', sc.summary, 'detail-note')
+
+  if (Array.isArray(sc.metrics) && sc.metrics.length) {
+    const grid = add(vis, 'div', '', 'stat-grid')
+    for (const m of sc.metrics) {
+      const card = add(grid, 'div', '', 'stat-card')
+      add(card, 'span', m.label, 'stat-label')
+      add(card, 'span', m.value, 'stat-value ' + (m.tone ? 'is-' + m.tone : ''))
+    }
+  }
+
+  if (sc.topic === 'raid_brief') {
+    const flow = add(vis, 'div', '', 'vis-flow')
+    const col1 = add(flow, 'div', '', 'vis-col')
+    add(col1, 'div', '01 · 战前必带', 'vis-col-title')
+    for (const k of sc.checklist.keys.slice(0, 6)) add(col1, 'div', '🔑 ' + k, 'vis-node')
+    for (const b of sc.checklist.bringItems.slice(0, 4)) add(col1, 'div', '📡 ' + b, 'vis-node')
+    if (!sc.checklist.keys.length && !sc.checklist.bringItems.length)
+      add(col1, 'div', '无需特殊钥匙或标记器', 'vis-node')
+
+    const col2 = add(flow, 'div', '', 'vis-col is-center')
+    add(col2, 'div', '02 · 本图串联任务', 'vis-col-title')
+    for (const t of sc.checklist.tasks.slice(0, 6)) {
+      add(col2, 'div', `${t.name} · ${t.trader}${t.kappa ? ' ★' : ''}`, 'vis-node')
+    }
+
+    const col3 = add(flow, 'div', '', 'vis-col')
+    add(col3, 'div', '03 · 撤离与转图', 'vis-col-title')
+    for (const ex of (sc.extracts || []).slice(0, 5)) add(col3, 'div', '🚪 ' + ex, 'vis-node')
+    for (const tr of (sc.transits || []).slice(0, 3)) add(col3, 'div', '🔁 转图：' + tr, 'vis-node')
+
+    if (sc.bosses?.length) {
+      const bSec = add(vis, 'div', '', 'detail-section')
+      add(bSec, 'h2', 'Boss 威胁概率')
+      for (const b of sc.bosses.slice(0, 5)) {
+        const line = addLine(bSec, b.name, [])
+        const meter = add(line, 'div', '', 'meter-row')
+        const bar = document.createElement('progress')
+        bar.className = 'meter-bar ' + (b.chance >= 100 ? 'is-rose' : b.chance >= 50 ? '' : 'is-emerald')
+        bar.max = 100
+        bar.value = b.chance
+        bar.setAttribute('aria-label', `${b.name} ${b.chance}%`)
+        meter.append(bar)
+        add(meter, 'span', b.chance + '%', 'badge ' + (b.chance >= 100 ? 'badge-rose' : 'badge-count'))
+      }
+    }
+  } else if (sc.topic === 'task_tree' && sc.graph) {
+    const flow = add(vis, 'div', '', 'vis-flow')
+    const col1 = add(flow, 'div', '', 'vis-col')
+    add(col1, 'div', '前置依赖节点', 'vis-col-title')
+    for (const n of sc.graph.prereqs.slice(-6)) add(col1, 'div', `${n.name} (${n.trader})`, 'vis-node')
+    if (!sc.graph.prereqs.length) add(col1, 'div', '无前置任务', 'vis-node')
+
+    const col2 = add(flow, 'div', '', 'vis-col is-center')
+    add(col2, 'div', '当前目标任务', 'vis-col-title')
+    add(
+      col2,
+      'div',
+      `★ ${sc.graph.center.name} · ${sc.graph.center.trader}${sc.graph.center.level ? ' Lv.' + sc.graph.center.level : ''}`,
+      'vis-node'
+    )
+    for (const k of sc.keys || []) add(col2, 'div', '🔑 必带：' + k, 'vis-node')
+
+    const col3 = add(flow, 'div', '', 'vis-col')
+    add(col3, 'div', '后续解锁任务', 'vis-col-title')
+    for (const n of sc.graph.unlocks.slice(0, 6)) add(col3, 'div', `${n.name} (${n.trader})`, 'vis-node')
+    if (!sc.graph.unlocks.length) add(col3, 'div', '终局/无后续解锁', 'vis-node')
+  } else if (sc.topic === 'ammo_chart' && sc.rows) {
+    const sec = add(vis, 'div', '', 'detail-section')
+    add(sec, 'h2', '穿甲天梯与护甲分级')
+    for (const r of sc.rows.slice(0, 10)) {
+      const dmg = r.pellets ? `${r.dmg}×${r.pellets}` : String(r.dmg)
+      const line = addLine(sec, `${r.short || r.name} · 肉伤 ${dmg} · ${r.armorClass}`, [])
+      const meter = add(line, 'div', '', 'meter-row')
+      const bar = document.createElement('progress')
+      bar.className = 'meter-bar ' + (r.pen >= 50 ? '' : r.pen >= 40 ? 'is-emerald' : 'is-indigo')
+      bar.max = 70
+      bar.value = Math.min(70, r.pen)
+      bar.setAttribute('aria-label', `${r.name} 穿甲 ${r.pen}`)
+      meter.append(bar)
+      add(
+        meter,
+        'span',
+        '穿 ' + r.pen,
+        'badge ' + (r.pen >= 50 ? 'badge-count' : r.pen >= 40 ? 'badge-fir' : '')
+      )
+    }
+  } else if (sc.topic === 'loot_card' && sc.advice) {
+    const sec = add(vis, 'div', '', 'detail-section')
+    add(sec, 'h2', '用途与替代获取')
+    for (const u of (sc.uses || []).slice(0, 6)) {
+      const b = []
+      if (u.count) b.push(['×' + u.count, 'badge-count'])
+      if (u.fir) b.push(['FIR', 'badge-fir'])
+      addLine(sec, u.name + (u.level ? ' · 藏身处 Lv.' + u.level : ''), b)
+    }
+    for (const c of (sc.crafts || []).slice(0, 3)) {
+      addLine(
+        sec,
+        `可制造：${c.station} Lv.${c.level} ← ${c.in.map((r) => r.name + '×' + r.count).join(' + ')}`,
+        [['FIR ×' + c.out.count, 'badge-fir']]
+      )
+    }
+  } else if (sc.topic === 's2_build' && sc.validation) {
+    const sec = add(vis, 'div', '', 'detail-section')
+    add(sec, 'h2', '配点与互斥明细')
+    for (const p of sc.validation.selected) {
+      addLine(sec, `${p.name} (${p.en || ''})`, [
+        [(p.points > 0 ? '+' : '') + p.points, p.type === 'positive' ? 'badge-count' : 'badge-fir'],
+      ])
+    }
+    for (const c of sc.validation.conflicts) {
+      addLine(sec, `互斥冲突：${c.a.name} ↔ ${c.b.name}`, [['冲突', 'badge-rose']])
+    }
+  }
+}
+
+async function runMcpSandbox(kind, name, args, label) {
+  $('agentRunStatus').textContent = `正在调用 ${label}…`
+  const reqBody =
+    kind === 'prompt'
+      ? { jsonrpc: '2.0', id: ++rpcSeq, method: 'prompts/get', params: { name, arguments: args } }
+      : { jsonrpc: '2.0', id: ++rpcSeq, method: 'tools/call', params: { name, arguments: args } }
+  const t0 = performance.now()
+  try {
+    const res = await fetch(mcpUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reqBody),
+    })
+    const resBody = await res.json()
+    const elapsed = Math.max(1, Math.round(performance.now() - t0))
+    lastAgentPayload = { kind, label, elapsed, reqBody, resBody, mode }
+    renderVisualSandbox()
+  } catch {
+    $('agentRunStatus').textContent = 'MCP 请求失败，请确认当前服务在线。'
+  }
+}
+
+for (const btn of document.querySelectorAll('[data-agent-view]')) {
+  btn.onclick = () => {
+    select('[data-agent-view]', btn)
+    agentView = btn.dataset.agentView
+    renderVisualSandbox()
+  }
+}
+
+function ensureAgentWorkspace() {
+  renderClientSnippet()
+  if (agentInitialized) {
+    if (lastAgentPayload && lastAgentPayload.mode !== mode) {
+      runMcpSandbox('tool', AGENT_PRESETS[0].tool, AGENT_PRESETS[0].args(), AGENT_PRESETS[0].label)
+    }
+    return
+  }
+  agentInitialized = true
+
+  const askList = $('agentAskList')
+  for (const item of AGENT_ASKS) {
+    const row = add(askList, 'div', '', 'ask-item')
+    const left = add(row, 'div', '', '')
+    add(left, 'span', item.q, 'ask-item-text')
+    add(left, 'span', item.tag, 'ask-item-sub')
+    const acts = add(row, 'div', '', 'ask-actions')
+    const copyBtn = add(acts, 'button', '复制', 'copy-btn')
+    copyBtn.type = 'button'
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(item.q)
+        copyBtn.textContent = '已复制'
+        setTimeout(() => {
+          copyBtn.textContent = '复制'
+        }, 1400)
+      } catch {}
+    }
+    const tryBtn = add(acts, 'button', '问答 ↗', 'copy-btn')
+    tryBtn.type = 'button'
+    tryBtn.onclick = () => {
+      const chatTab = document.querySelector('[data-tab="chat"]')
+      if (chatTab) select('[data-tab]', chatTab)
+      tab = 'chat'
+      render()
+      $('question').value = item.q
+      $('question').focus()
+    }
+  }
+
+  const presetBar = $('agentPresets')
+  for (const p of AGENT_PRESETS) {
+    const b = add(presetBar, 'button', p.label, 'link')
+    b.type = 'button'
+    b.onclick = () => runMcpSandbox('tool', p.tool, p.args(), p.label)
+  }
+
+  const promptGrid = $('agentPromptsGrid')
+  for (const p of AGENT_PROMPTS) {
+    const card = add(promptGrid, 'div', '', 'tool-card')
+    const top = add(card, 'div', '', 'tool-card-top')
+    add(top, 'code', p.name)
+    const btn = add(top, 'button', '试看 Prompt ↗', 'copy-btn')
+    btn.type = 'button'
+    btn.onclick = () => {
+      runMcpSandbox('prompt', p.name, p.args(), p.title)
+      $('agentVisualOut').scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+    }
+    add(card, 'p', `${p.title}：${p.desc}`)
+  }
+
+  const toolGrid = $('agentToolsGrid')
+  for (const t of AGENT_TOOLS) {
+    const card = add(toolGrid, 'div', '', 'tool-card')
+    const top = add(card, 'div', '', 'tool-card-top')
+    add(top, 'code', t.name)
+    const btn = add(top, 'button', '试跑 ↗', 'copy-btn')
+    btn.type = 'button'
+    btn.onclick = () => {
+      runMcpSandbox('tool', t.name, t.args(), t.name)
+      $('agentVisualOut').scrollIntoView?.({ behavior: 'smooth', block: 'nearest' })
+    }
+    add(card, 'p', t.desc)
+  }
+
+  // Immediately run the first visual brief so users see a live graphical preview right away
+  runMcpSandbox('tool', AGENT_PRESETS[0].tool, AGENT_PRESETS[0].args(), AGENT_PRESETS[0].label)
 }
 
 document.querySelector('form').onsubmit = async (e) => {

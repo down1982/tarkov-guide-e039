@@ -4,6 +4,7 @@ import { snapshot } from '../packages/shared/snapshot.mjs'
 import shared from '../packages/shared/query.js'
 import context from '../packages/shared/context.js'
 import progressMod from '../packages/shared/progress.js'
+import visualMod from '../packages/shared/visual.js'
 
 const dbs = {
   pve: snapshot('pve'),
@@ -12,8 +13,8 @@ const dbs = {
 }
 const modeDb = (mode) => ({ ...dbs[mode], guides: dbs[mode].guides.filter((g) => g.modes.includes(mode)) })
 
-// 48-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress, maps/ammo/crafts/barters & safety regression suite (EFT 1.4.0)
-test('eval suite: 48 anti-hallucination, slang, mode isolation, full datasets, progress and safety assertions', () => {
+// 53-case anti-hallucination, slang disambiguation, mode isolation, S2 modifiers, progress, maps/ammo/crafts/barters, visual guides & safety regression suite (EFT 1.4.0)
+test('eval suite: 53 anti-hallucination, slang, mode isolation, full datasets, visual guides and safety assertions', () => {
   // 1-8: Chinese slang & alias disambiguation across items, hideout, traders, tasks
   const slangCases = [
     ['items', '显卡', (rows) => rows[0]?.slug === 'graphics-card'],
@@ -209,4 +210,33 @@ test('eval suite: 48 anti-hallucination, slang, mode isolation, full datasets, p
   const mapBossRag = context.prompt(modeDb('pve'), '末路地图的 Boss Povodyr 刷新率是多少？', 'pve')
   assert(mapBossRag && /Povodyr/.test(mapBossRag.messages[0].content))
   assert(Buffer.byteLength(JSON.stringify(mapBossRag.messages)) <= 6000)
+
+  // 49-53: Visual guide generator (raid_brief, task_tree, loot_card, ammo_chart, s2_build)
+  const raidVis = visualMod.renderVisualGuide(dbs.pve, { topic: 'raid_brief', mode: 'pve', map: '末路' })
+  assert.match(raidVis.mermaid, /^flowchart LR/)
+  assert.match(raidVis.markdown, /Povodyr/)
+  assert.match(raidVis.markdown, /被淹没的地下室/)
+
+  const treeVis = visualMod.renderVisualGuide(dbs.pve, { topic: 'task_tree', mode: 'pve', query: '收藏家' })
+  assert.match(treeVis.mermaid, /收藏家/)
+  assert(treeVis.graph.prereqs.length >= 5)
+
+  const lootVis = visualMod.renderVisualGuide(dbs.pve, { topic: 'loot_card', mode: 'pve', query: '大灯' })
+  assert.match(lootVis.markdown, /LEDX/)
+  assert(lootVis.crafts.length >= 1)
+
+  const ammoVis = visualMod.renderVisualGuide(dbs.pve, {
+    topic: 'ammo_chart',
+    mode: 'pve',
+    caliber: '5.56x45',
+  })
+  assert(ammoVis.rows.length >= 5)
+  assert.match(ammoVis.markdown, /M855A1/)
+
+  const s2Vis = visualMod.renderVisualGuide(dbs.pvps, {
+    topic: 's2_build',
+    selected: ['Kappa 协议', '强化安全箱'],
+  })
+  assert.equal(s2Vis.validation.conflicts.length, 1)
+  assert.match(s2Vis.markdown, /互斥冲突/)
 })

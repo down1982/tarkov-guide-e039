@@ -18,7 +18,14 @@ const client = new Client({ name: 'e039-smoke', version: '1.0' })
 let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
-  assert.equal((await client.listTools()).tools.length, 13)
+  assert.equal((await client.listTools()).tools.length, 14)
+  assert.equal((await client.listPrompts()).prompts.length, 4)
+  const samplePrompt = await client.getPrompt({
+    name: 'raid_prep_brief',
+    arguments: { map: '海关', mode: 'pve' },
+  })
+  assert.match(samplePrompt.messages[0].content.text, /flowchart LR/)
+  console.log('SDK OK prompts/list + prompts/get')
   for (const [name, args, check] of [
     ['get_meta_manifest', {}, (r) => r.uuid.startsWith('e039')],
     ['search_tasks', { mode: 'pvps', season_only: true, query: 'UNTAR' }, (r) => r.total >= 1],
@@ -56,6 +63,11 @@ try {
       'get_traders_and_prestige',
       { mode: 'pve', trader: 'Prapor' },
       (r) => r.traders.length === 1 && r.prestige.length === 6,
+    ],
+    [
+      'render_visual_guide',
+      { topic: 'raid_brief', mode: 'pve', map: '末路' },
+      (r) => /flowchart LR/.test(r.mermaid) && /Povodyr/.test(r.markdown),
     ],
   ]) {
     const response = await client.callTool({ name, arguments: args })
@@ -156,6 +168,16 @@ try {
     await page.click('#modRandom')
     assert.match(await page.innerText('#modStatus'), /配点合法/)
     await page.screenshot({ path: '.cache/mod-' + width + '.png', fullPage: true })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.click('[data-tab=agent]')
+    await page.waitForSelector('#agentVisualOut h3')
+    assert.match(await page.innerText('#agentVisualOut'), /进图作战简报/)
+    await page.click('[data-client=cursor]')
+    await page.check('#agentWithToken')
+    assert.match(await page.innerText('#agentSnippet'), /X-TarkovTracker-Token/)
+    await page.screenshot({ path: '.cache/agent-' + width + '.png', fullPage: true })
+    await page.click('[data-agent-view=markdown]')
+    assert.match(await page.innerText('#agentOutCopySrc'), /flowchart LR/)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.click('[data-tab=chat]')
     await page.waitForSelector('#question')

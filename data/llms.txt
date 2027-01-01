@@ -27,7 +27,8 @@
 - [赛季 2 · UNTAR 检查点与词条规则](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/season2-untar-control.md) 1.4.0
 - [三模式差异与留物判定原则](https://raw.githubusercontent.com/down1982/tarkov-guide-e039/main/data/guides/three-modes-and-loot-rules.md) 1.4.0
 
-## Remote MCP（公开只读）
+## Remote MCP（公开只读 · 数据 + 可视化指引）
 
 - 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）
-- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`
+- 工具（14）：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`、`render_visual_guide`（输出 Mermaid 路线/任务拓扑、穿甲刻度条与留卖决策卡）
+- 内置指引 Prompts（4）：`raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout`

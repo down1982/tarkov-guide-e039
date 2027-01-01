@@ -13,9 +13,9 @@
 2. **中文黑话别名库与 1.4.0 攻略底座（`data/aliases_zh.json` + `data/guides/`）**
    - 独立维护 210+ 高频黑话/简称映射（商人、地图、藏身处、任务、44 件收藏品、实验室门卡/标记钥匙及电子/医疗/大金件），全端直搜生效。
    - 5 篇 1.4.0 结构化中文机制攻略：Kappa 3×4 与赛季 `Kappa Protocol -8`、赛季 2 UNTAR 6 全局词条与无线电规则、新图「末路」（45 分钟、Jaeger 引路之手→邀请解锁链与三撤离点）、PvE 开荒速查、三模式隔离与留物四级判定原则。
-3. **公开只读 Remote MCP（13 工具）与轻量 Web 暗色站（`packages/mcp-web` + `edge-functions/`）**
-   - Streamable HTTP `/mcp` 暴露 13 个低 Token 只读工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`、`get_s2_modifiers`、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`。
-   - Web 端采用深灰石板暗色体系与重绘战术矢量图标（`icon.svg` + `apple-touch-icon.png`），支持 8 大页签、390px/1366px 零水平溢出、零 `localStorage`/`sessionStorage` 写入、免 AI 交互式 S2 词条配点校验与 IP 限流/领域锁定 `/api/chat`。
+3. **公开只读 Remote MCP（14 工具 + 4 可视化 Prompts）与轻量 Web 暗色站（`packages/mcp-web` + `edge-functions/`）**
+   - Streamable HTTP `/mcp` 暴露 14 个只读工具（含 `render_visual_guide` 输出带 Mermaid 流程图、穿甲刻度条、战前勾选清单与留卖决策卡的可视化指引）以及 4 套标准 MCP Prompts（`raid_prep_brief`、`loot_keep_or_sell`、`ammo_ballistics_chart`、`s2_modifier_loadout`）。
+   - Web 端采用深灰石板暗色体系与重绘战术矢量图标（`icon.svg` + `apple-touch-icon.png`），内置**交互式「Agent 指引」工作台**（工作流示意图、5 客户端一键配置生成、实时 `/mcp` 可视化演练场与 14 工具/4 Prompts 能力地图），支持 390px/1366px 零水平溢出、零 `localStorage`/`sessionStorage` 写入、免 AI 交互式 S2 词条配点校验与 IP 限流/领域锁定 `/api/chat`。
 4. **微信小程序 CloudBase 双模暗色端（`apps/miniprogram/`）**
    - 原生 4 底部 `tabBar`（任务 / 留物 / 情报 / 赛季）+ `sub/` 分包架构：主包仅 `~1.17 MiB`、`sub/` 分包 `~0.42 MiB`（均远低于 2 MiB 上限），支持本图路线汇总、微信群转发卡片、纯本地进度勾选与 TarkovTracker JSON 导入、FIR 制造/商人兑换反查、威望与免 AI 赛季 2 词条互斥校验器。
    - 默认 `ENABLE_AI_QA = false` 纯工具查表过审（详见 [MINIPROGRAM_SUBMISSION.md](MINIPROGRAM_SUBMISSION.md)），满足主体与类目条件后可一键启用 CloudBase 成长计划三期 AI 资源包（严格遵循微信 2026-12-24 来源治理、内置 `msgSecCheck` 与 `< 6000` 字节 Prompt 硬上限）。

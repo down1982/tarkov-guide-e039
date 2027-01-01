@@ -1,13 +1,16 @@
 import shared from '../../../shared/query.js'
 import progressMod from '../../../shared/progress.js'
+import visualMod from '../../../shared/visual.js'
 
 const { applyProgress } = progressMod
+const { renderVisualGuide } = visualMod
 const progressAwareTools = new Set([
   'search_tasks',
   'get_task_detail',
   'search_items',
   'get_hideout_requirements',
   'plan_map_route',
+  'render_visual_guide',
 ])
 const string = { type: 'string', maxLength: 120 }
 const boolean = { type: 'boolean' }
@@ -118,6 +121,72 @@ const tools = [
     mode,
     trader: string,
   }),
+  tool(
+    'render_visual_guide',
+    '生成开箱即用的可视化行动指引（含 Mermaid 流程图、对比表格、穿甲刻度条与战前勾选清单）：支持 raid_brief（进图简报）、task_tree（任务前置拓扑）、loot_card（留卖决策卡）、ammo_chart（弹药穿甲天梯）、s2_build（赛季2词条配点卡）',
+    {
+      topic: { type: 'string', enum: ['raid_brief', 'task_tree', 'loot_card', 'ammo_chart', 's2_build'] },
+      mode,
+      query: string,
+      map: string,
+      trader: string,
+      caliber: string,
+      min_pen: { type: 'integer', minimum: 0, maximum: 100 },
+      max_level: { type: 'integer', minimum: 0, maximum: 100 },
+      kappa_only: boolean,
+      season_only: boolean,
+      selected: { type: 'array', items: string, maxItems: 25 },
+      task_ids_or_names: { type: 'array', items: string, maxItems: 12 },
+      limit: { type: 'integer', minimum: 1, maximum: 15 },
+    },
+    ['topic']
+  ),
+]
+const prompts = [
+  {
+    name: 'raid_prep_brief',
+    title: '进图作战简报（含 Mermaid 路线图与钥匙清单）',
+    description:
+      '按地图汇总当前模式任务、必带钥匙、标记道具、Boss 刷新率与 PMC 撤离点，输出可直接照着打的可视化简报。',
+    arguments: [
+      { name: 'map', description: '地图中文名或别名（如 海关 / 末路 / 森林 / 街区）', required: true },
+      { name: 'mode', description: '游戏模式：pve（默认）/ pvp / pvps', required: false },
+    ],
+  },
+  {
+    name: 'loot_keep_or_sell',
+    title: '局内留卖决策卡（单格价 + FIR 制造反查）',
+    description: '根据当前模式跳蚤价与商人回收价、任务/藏身处 FIR 消耗和制造配方，给出直观留卖建议卡。',
+    arguments: [
+      { name: 'item', description: '物品名称或中文黑话（如 大灯 / 显卡 / 红卡 / 314）', required: true },
+      { name: 'mode', description: '游戏模式：pve（默认）/ pvp / pvps', required: false },
+    ],
+  },
+  {
+    name: 'ammo_ballistics_chart',
+    title: '弹药穿甲可视化天梯表',
+    description: '对比指定口径弹药的穿甲刻度条、护甲分级、肉伤、初速与藏身处/商人获取渠道。',
+    arguments: [
+      {
+        name: 'caliber',
+        description: '弹药口径或名称（如 5.56x45 / 5.45x39 / 7.62x51 / 12/70）',
+        required: true,
+      },
+      { name: 'mode', description: '游戏模式：pve（默认）/ pvp / pvps', required: false },
+    ],
+  },
+  {
+    name: 's2_modifier_loadout',
+    title: '赛季 2 词条配点校验卡',
+    description: '实时核算所选 S2 个人词条点数余额与 47 组互斥冲突，输出可视化配点建议表。',
+    arguments: [
+      {
+        name: 'selected',
+        description: '以逗号分隔的词条中英文名（如 Kappa 协议,无跳蚤市场）',
+        required: false,
+      },
+    ],
+  },
 ]
 function valid(schema, args) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false
@@ -152,14 +221,58 @@ export async function rpc(body, version, load, options = {}) {
     return reply({
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.4.0', title: 'Tarkov Guide e039' },
+        capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.5.0', title: 'Tarkov Guide e039' },
         instructions:
-          '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式；可选传 X-TarkovTracker-Token 请求头按个人进度临时过滤已完成任务与藏身处（零落库）。',
+          '只读攻略与可视化行动指引 · e039b329-6dad-4a2f-bf70-2613209245f2。请先确认 pve / pvp / pvps 模式；面向玩家展示进图路线、任务前置链、留卖决策、弹药对比或 S2 词条配点时，优先调用 render_visual_guide 或内置 prompts，以清晰的表格、勾选清单和 Mermaid 流程图呈现（勿直接堆砌原始 JSON）；可选传 X-TarkovTracker-Token 按个人进度临时过滤（零落库）。',
       },
     })
   if (method === 'ping') return reply({ result: {} })
   if (method === 'tools/list') return reply({ result: { tools } })
+  if (method === 'prompts/list') return reply({ result: { prompts } })
+  if (method === 'prompts/get') {
+    const spec = prompts.find((p) => p.name === params?.name)
+    const pArgs = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {}
+    if (!spec) return error(-32602, 'Unknown prompt')
+    const pMode = shared.modes.includes(pArgs.mode) ? pArgs.mode : 'pve'
+    const db = await load(pMode)
+    let visual
+    if (spec.name === 'raid_prep_brief') {
+      visual = renderVisualGuide(db, {
+        topic: 'raid_brief',
+        mode: pMode,
+        map: String(pArgs.map || '海关').slice(0, 80),
+      })
+    } else if (spec.name === 'loot_keep_or_sell') {
+      visual = renderVisualGuide(db, {
+        topic: 'loot_card',
+        mode: pMode,
+        query: String(pArgs.item || '大灯').slice(0, 80),
+      })
+    } else if (spec.name === 'ammo_ballistics_chart') {
+      visual = renderVisualGuide(db, {
+        topic: 'ammo_chart',
+        mode: pMode,
+        caliber: String(pArgs.caliber || '5.56x45').slice(0, 80),
+      })
+    } else {
+      const sel = String(pArgs.selected || 'Kappa 协议,无跳蚤市场')
+        .split(/[,，、]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 25)
+      visual = renderVisualGuide(db, { topic: 's2_build', mode: 'pvps', selected: sel })
+    }
+    const text = visual.error
+      ? `检索提示：${visual.error}`
+      : `请基于以下来自 tarkov-guide-e039（模式 ${pMode.toUpperCase()}）的实时标准数据，直接以清晰可视化格式（保留表格、清单与 Mermaid 图）向玩家呈现行动指引，不要编造未列出的数字：\n\n${visual.markdown}`
+    return reply({
+      result: {
+        description: spec.description,
+        messages: [{ role: 'user', content: { type: 'text', text } }],
+      },
+    })
+  }
   if (method !== 'tools/call') return error(-32601, 'Method not found')
   const spec = tools.find((t) => t.name === params?.name)
   const args = params?.arguments === undefined ? {} : params.arguments
@@ -196,14 +309,19 @@ export async function rpc(body, version, load, options = {}) {
     spec.name === 'search_guides' && args.mode
       ? { ...db, guides: db.guides.filter((g) => g.modes.includes(args.mode)) }
       : db
-  const rawResult = shared.query(selected, spec.name, args)
+  const rawResult =
+    spec.name === 'render_visual_guide'
+      ? renderVisualGuide(selected, { ...args, mode: requestedMode })
+      : shared.query(selected, spec.name, args)
   const result =
     progressMeta && !rawResult.error ? { ...rawResult, progressApplied: progressMeta } : rawResult
+  const textOut =
+    spec.name === 'render_visual_guide' && result.markdown ? result.markdown : JSON.stringify(result)
   return reply(
     {
       result: {
         structuredContent: result,
-        content: [{ type: 'text', text: JSON.stringify(result) }],
+        content: [{ type: 'text', text: textOut }],
         isError: !!result.error,
       },
     },

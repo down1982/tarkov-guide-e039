@@ -25,8 +25,8 @@ npm run dev
 | --- | --- |
 | `npm run sync` | 从 tarkov.dev 同步三模式全量事实数据（任务/留物/钥匙/装备/地图/弹药/制造/兑换/商人/威望），生成索引、攻略及小程序离线包 |
 | `npm run mini` | 从现有快照重新打包小程序和云函数（含跨模式去重与字符串驻留压缩，保持 < 2 MiB） |
-| `npm run check && npm test` | 校验格式、语法、全量快照、接口、微信模板及 48 项 1.4.0 防幻觉、全数据集与进度过滤评测集 |
-| `npm run smoke` | 本地 Worker、13 工具 MCP SDK、Chrome（1366/390 含弹药/地图/词条校验）和 EdgeOne 适配验收 |
+| `npm run check && npm test` | 校验格式、语法、全量快照、接口、微信模板及 53 项 1.4.0 防幻觉、全数据集、可视化指引与进度过滤评测集 |
+| `npm run smoke` | 本地 Worker、14 工具 + 4 Prompts MCP SDK、Chrome（1366/390 含 Agent 可视化指引页）和 EdgeOne 适配验收 |
 | `npm run deploy -- --dry-run` | 检查 Workers 发布包与绑定，不上线 |
 
 参阅 [数据约定](docs/DATA.md)、[部署与验收手册](docs/DEPLOYMENT.md)、[小程序提审准备清单](docs/MINIPROGRAM_SUBMISSION.md)、[路线图与边界](docs/ROADMAP.md)、[本地验收记录](docs/VERIFICATION.md) 和 [Agent 索引](data/llms.txt)。三端复用 `packages/shared` 的检索与路线逻辑，生成文件由构建脚本维护。
@@ -37,8 +37,8 @@ npm run dev
    - GitHub Actions 定时同步 `tarkov.dev`（`pve` / `regular` / `pvp-season` 全三模式），输出覆盖游戏核心事实的紧凑标准化 JSON：任务树与所属地图/必带钥匙、Kappa 门槛、**1,568 件**留物/钥匙/护甲/容器/高价战利品（含防弹等级/耐久/容量/模式参考价）、**18 张地图**（战局时长、玩家数、Boss 与 UNTAR 势力刷新率、PMC/Scav 撤离点与转图通道）、**201 种弹药**（口径/肉伤/弹丸数/穿甲/甲伤/初速/曳光）、**243 条藏身处 FIR 制造配方**、**850+ 条商人以物易物兑换**、**16 位商人 LL1–LL4 升级门槛**与 **6 级威望（Prestige）条件**。
    - 维护独立中文黑话别名表 [data/aliases_zh.json](data/aliases_zh.json)（覆盖 210+ 商人、地图、设施、任务、44 件收藏品、实验室门卡/标记钥匙及高频留物俗称）、5 篇 1.4.0 中文机制攻略 Markdown（含新图「末路」、赛季 2 UNTAR 6 全局词条与 `Kappa Protocol -8`、三模式留物法则）与标准 `llms.txt` 入口。
 2. **Remote MCP 与轻量 Web 问答层 (`packages/mcp-web` + `edge-functions/`)**
-   - 部署于无服务器边缘节点（Cloudflare Workers / 腾讯云 EdgeOne Pages）或本机 Tailscale 私网，提供公开 **Streamable HTTP Remote MCP（`/mcp`）**，暴露 **13 个只读工具**：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`（含模式留卖建议与任务钥匙/装备筛选）、`get_hideout_requirements`、`search_guides`、`plan_map_route`（多任务按图路线、地图情报与必带钥匙汇总）、`get_s2_modifiers`（赛季 2 6 全局 + 56 个人词条 + 47 对互斥校验）、`get_map_info`、`search_ammo`、`search_crafts`、`search_barters`、`get_traders_and_prestige`。支持可选请求头 `X-TarkovTracker-Token`（`PVE_`/`PVP_`/`SZN_`）单次请求级按个人进度过滤已完成任务与藏身处（零落库、响应强制 `Cache-Control: no-store`）。
-   - 提供深灰石板暗色 Web 攻略检索（任务/留物/弹药/地图/藏身处/攻略/词条/攻略问答全覆盖，含本图路线汇总、物品制造/兑换反查、交互式 S2 词条互斥校验与仅内存态 `TarkovTracker.org` 只读进度过滤，零本地存储写入）与带 IP 限流/领域锁定的 `/api/chat`（支持 BYOK）。
+   - 部署于无服务器边缘节点（Cloudflare Workers / 腾讯云 EdgeOne Pages）或本机 Tailscale 私网，提供公开 **Streamable HTTP Remote MCP（`/mcp`）**，暴露 **14 个只读工具 + 4 套内置可视化 Prompts**：除全维度结构化查询外，新增 **`render_visual_guide`**（输出带 Mermaid 路线/任务拓扑、穿甲刻度条、战前勾选清单与留卖决策卡的 Markdown 指引）与 `raid_prep_brief` / `loot_keep_or_sell` / `ammo_ballistics_chart` / `s2_modifier_loadout` 4 套 MCP Prompts；支持可选请求头 `X-TarkovTracker-Token`（`PVE_`/`PVP_`/`SZN_`）单次请求级按个人进度过滤（零落库、`Cache-Control: no-store`）。
+   - 提供深灰石板暗色 Web 攻略检索与**交互式「Agent 指引」工作台**（工作流示意图、5 客户端一键接入配置生成、实时 `/mcp` 可视化演练场与图形/Markdown/JSON 三视图切换、14 工具与 4 Prompts 能力地图，零本地存储写入）及带 IP 限流/领域锁定的 `/api/chat`（支持 BYOK）。
 3. **微信小程序端 (`apps/miniprogram` + `cloudfunctions/`)**
    - 原生工程采用深灰石板暗色体系与 **4 原生底部 `tabBar`**（任务 / 留物 / 情报 / 赛季）+ **`sub/` 分包**架构：主包仅 `~1.17 MiB`（留出 800+ KB 裕量）、`sub/` 分包 `~0.42 MiB`，支持本图钥匙路线汇总、微信群转发卡片、黑话/弹药/地图/商人威望/FIR 制造与以物易物反查、纯本地进度勾选与 TarkovTracker JSON 离线导入、免 AI 赛季 2 词条互斥校验器。
    - 严格遵守微信 **小程序成长计划（三期 2027-01-01 ~ 2027-06-30）** 与 2026-12-24 来源治理规范：默认 `ENABLE_AI_QA = false` 纯工具过审（完整提审素材与隐私清单见 [MINIPROGRAM_SUBMISSION.md](docs/MINIPROGRAM_SUBMISSION.md)），仅通过小程序云函数校验来源并结合 `msgSecCheck` 调用官方 AI 资源包，严禁外部反代，单次 Prompt `<= 6000` 字节。

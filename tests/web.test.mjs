@@ -63,6 +63,20 @@ test('MCP rejects invalid origin, protocol, mode, unknown tools and oversized in
     params: { name: 'search_crafts', arguments: { role: 'bad' } },
   }
   assert.equal((await (await send('/mcp', badCraft)).json()).error.code, -32602)
+  const badVisual = {
+    jsonrpc: '2.0',
+    method: 'tools/call',
+    id: 6,
+    params: { name: 'render_visual_guide', arguments: { topic: 'bad_topic' } },
+  }
+  assert.equal((await (await send('/mcp', badVisual)).json()).error.code, -32602)
+  const badPrompt = {
+    jsonrpc: '2.0',
+    method: 'prompts/get',
+    id: 7,
+    params: { name: 'unknown_prompt' },
+  }
+  assert.equal((await (await send('/mcp', badPrompt)).json()).error.code, -32602)
 })
 test('mode-specific guide search, shared FIR filter and transitive chain', () => {
   assert.equal(shared.query(db, 'search_items', { usage: 'collector', fir_only: true }).total, 44)
@@ -344,7 +358,20 @@ test('node self-host server supports subpath reverse proxy, base href injection,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
     })
     assert.equal(mcpOk.status, 200)
-    assert.equal((await mcpOk.json()).result.tools.length, 13)
+    assert.equal((await mcpOk.json()).result.tools.length, 14)
+
+    const promptsRes = await fetch(base + '/tarkov-guide/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-Proto': 'https',
+        'X-Forwarded-Host': 'mac-studio.tail.ts.net',
+        Origin: 'https://mac-studio.tail.ts.net',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'prompts/list' }),
+    })
+    assert.equal(promptsRes.status, 200)
+    assert.equal((await promptsRes.json()).result.prompts.length, 4)
 
     const mcpEvil = await fetch(base + '/tarkov-guide/mcp', {
       method: 'POST',
