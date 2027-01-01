@@ -41,6 +41,9 @@ test('offline pack round trips all three modes, matches cloud and stays under 2 
     )
 })
 test('native WXML/WXSS compilation, home, detail and disabled QA rendering', async () => {
+  const appCfg = JSON.parse(readFileSync(path.join(root, 'app.json'), 'utf8'))
+  assert.equal(appCfg.window.navigationBarBackgroundColor, '#0d1014')
+  assert.equal(appCfg.window.backgroundColor, '#0d1014')
   const render = new Function('global', 'window', compiler.wxmlToJs(root))({}, {})
   const style = compiler.wxssToJs(root)
   assert(style.length > 500)
@@ -72,6 +75,7 @@ test('native WXML/WXSS compilation, home, detail and disabled QA rendering', asy
   assert.equal(home.data.total, 44)
   home.onReachBottom()
   assert.equal(home.data.rows.length, 44)
+  assert.match(view('home', home.data), /必留/)
   for (const [index, kind] of [
     [1, 'items'],
     [2, 'hideout'],
@@ -80,6 +84,7 @@ test('native WXML/WXSS compilation, home, detail and disabled QA rendering', asy
     change('tab', index)
     detail.onLoad({ mode: 'pvps', kind, id: home.data.rows[0].id })
     assert(detail.data.sections.length > 0)
+    if (kind === 'items') assert.match(view('detail', detail.data), /留卖建议/)
   }
   const qa = page('qa')
   qa.onLoad({ mode: 'pve' })
@@ -179,6 +184,10 @@ test('release uploads, incremental card cache, source validation and AI identity
     (await guide({ action: 'search', query: '收藏家', tool: 'search_tasks' })).results[0].name,
     '收藏家'
   )
+  assert.equal(
+    (await guide({ action: 'search', query: '海关', tool: 'plan_map_route' })).routes[0].map,
+    '海关'
+  )
   const store = mini('store')
   store.load('pve')
   current.manifest.syncedAt = '2099-01-01T00:00:00Z'
@@ -197,6 +206,6 @@ test('release uploads, incremental card cache, source validation and AI identity
     },
   }
   assert(await store.refresh())
-  assert.equal(stored.guides.length, 3)
+  assert.equal(stored.guides.length, load('pve').guides.length)
   assert.equal(store.load('pve').guides[0].title, '更新的攻略')
 })

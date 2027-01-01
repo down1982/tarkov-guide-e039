@@ -15,10 +15,25 @@ const storyline = [
     0,
     'plantItem',
     '在海关新加油站上方、UN 检查站，以及立交桥南营地和转移点卡车周边布置元件。',
+    ['海关', '立交桥'],
   ],
-  ['rerouting', '路线重定向', 2, 'findQuestItem', '森林搜查机动队车辆，带回情报交给美商，并消灭 10 个目标。'],
+  [
+    'rerouting',
+    '路线重定向',
+    2,
+    'findQuestItem',
+    '森林搜查机动队车辆，带回情报交给美商，并消灭 10 个目标。',
+    ['森林'],
+  ],
   ['decapitate-the-hydra', '斩首九头蛇', 3, 'shoot', '击杀 3 名首领。'],
-  ['in-and-out', '快进快出', 4, 'extract', '在储备站放好钥匙并取情报，经转移点前往森林后交付。'],
+  [
+    'in-and-out',
+    '快进快出',
+    4,
+    'extract',
+    '在储备站放好钥匙并取情报，经转移点前往森林后交付。',
+    ['储备站', '森林'],
+  ],
   ['full-disclosure', '全面披露', 4, 'giveItem', '提交带 FIR 标记的非 UN 制式装备与武器。'],
   ['vanguard', '先锋', 6, 'shoot', '前往任务指定区域清理 Scav。'],
   [
@@ -27,6 +42,7 @@ const storyline = [
     7,
     'plantItem',
     '带上便携 GPS，在街区、海关和立交桥的 5 个位置设置干扰器。',
+    ['塔科夫街区', '海关', '立交桥'],
   ],
   ['roll-call', '点名', 8],
   ['battlefield-grapevine-1', '战地小道消息 - 1', 9],
@@ -45,7 +61,7 @@ export function supplement(tasks) {
     return existing?.id ?? 's2-' + slug
   })
   storyline.forEach(
-    ([slug, name, parent, type = 'unknown', text = '目标待核实，请以游戏内任务面板为准。'], i) => {
+    ([slug, name, parent, type = 'unknown', text = '目标待核实，请以游戏内任务面板为准。', maps], i) => {
       if (tasks.some((t) => t.id === ids[i])) return
       const objectives = [{ type, text }]
       if (i === 1) objectives[0].items = ['5d1b36a186f7742523398433', '5d1b371186f774253763a656']
@@ -58,6 +74,7 @@ export function supplement(tasks) {
         kappa: false,
         season: true,
         source: 'supplement',
+        maps: maps?.length ? [...maps].sort() : undefined,
         objectives,
         requires: parent === null ? [] : [{ task: ids[parent], status: ['complete'] }],
         traders: [],

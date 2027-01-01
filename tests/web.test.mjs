@@ -31,6 +31,13 @@ test('MCP rejects invalid origin, protocol, mode, unknown tools and oversized in
     call.params.name = name
     assert.equal((await (await send('/mcp', call)).json()).error.code, -32602)
   }
+  const badRoute = {
+    jsonrpc: '2.0',
+    method: 'tools/call',
+    id: 2,
+    params: { name: 'plan_map_route', arguments: { task_ids_or_names: Array(15).fill('a') } },
+  }
+  assert.equal((await (await send('/mcp', badRoute)).json()).error.code, -32602)
 })
 test('mode-specific guide search, shared FIR filter and transitive chain', () => {
   assert.equal(shared.query(db, 'search_items', { usage: 'collector', fir_only: true }).total, 44)

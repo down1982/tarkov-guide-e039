@@ -37,6 +37,27 @@
   },
   "guides": [
     {
+      "id": "end-of-the-line-map",
+      "version": "1.4.0",
+      "title": "新图「末路」· 进入与撤离速查",
+      "tags": [
+        "末路",
+        "End of the Line",
+        "地下暗堡",
+        "Povodyr",
+        "撤离点",
+        "森林转移",
+        "A区块",
+        "1.4"
+      ],
+      "modes": [
+        "pve",
+        "pvp",
+        "pvps"
+      ],
+      "versionHash": "df4fe54b6a63e5ba"
+    },
+    {
       "id": "kappa-requirements",
       "version": "1.4.0",
       "title": "Kappa 安全箱 · 3×4 门槛",
@@ -47,14 +68,15 @@
         "保险箱",
         "FIR",
         "Fence",
-        "卡帕"
+        "卡帕",
+        "Kappa Protocol"
       ],
       "modes": [
         "pve",
         "pvp",
         "pvps"
       ],
-      "versionHash": "f5853c254c4c2e2f"
+      "versionHash": "96b210b5ed8684e5"
     },
     {
       "id": "pve-getting-started",
@@ -77,22 +99,48 @@
     {
       "id": "season2-untar-control",
       "version": "1.4.0",
-      "title": "赛季 2 · UNTAR 检查点与无线电",
+      "title": "赛季 2 · UNTAR 检查点与词条规则",
       "tags": [
         "UNTAR",
         "蓝盔",
         "检查站",
         "电台",
         "特质",
+        "词条",
         "巡逻队",
-        "赛季"
+        "赛季",
+        "欧元跳蚤",
+        "告别保险"
       ],
       "modes": [
         "pvps"
       ],
-      "versionHash": "c6f63fde10308dd9"
+      "versionHash": "c6035f1fda326340"
+    },
+    {
+      "id": "three-modes-and-loot-rules",
+      "version": "1.4.0",
+      "title": "三模式差异与留物判定原则",
+      "tags": [
+        "PvE",
+        "PvP",
+        "PvPS",
+        "三模式",
+        "留物",
+        "跳蚤",
+        "单格价值",
+        "FIR",
+        "卖商人",
+        "经济"
+      ],
+      "modes": [
+        "pve",
+        "pvp",
+        "pvps"
+      ],
+      "versionHash": "a0045233f662e7e8"
     }
   ],
-  "version": "8dfe368021c5f255",
-  "syncedAt": "2026-12-31T16:22:52.161Z"
+  "version": "f2196d9fad0ab69c",
+  "syncedAt": "2027-01-01T07:38:22.514Z"
 }

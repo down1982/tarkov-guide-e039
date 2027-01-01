@@ -6,7 +6,8 @@ const local = root + 'miniprogram/generated/'
 const cloud = root + 'cloudfunctions/'
 mkdirSync(local, { recursive: true })
 for (const name of ['guide', 'syncData']) mkdirSync(cloud + name, { recursive: true })
-// Identical records across modes are stored once. Each mode retains its own order.
+// Identical records across modes are stored once. Mode-specific flea prices are stored separately
+// so shared item metadata and usage lists stay deduplicated under the 2 MiB mini-program limit.
 const { manifest, guides } = snapshot('pve')
 const pools = { tasks: [], items: [], hideout: [], index: [] }
 const refs = {}
@@ -15,6 +16,18 @@ for (const mode of Object.keys(manifest.modes)) {
   refs[mode] = {}
   for (const k of Object.keys(pools)) {
     const pool = pools[k]
+    if (k === 'items') {
+      const flea = []
+      refs[mode].items = db.items.map(({ flea: price, ...base }) => {
+        flea.push(price)
+        const value = JSON.stringify(base)
+        let i = pool.indexOf(value)
+        if (i < 0) i = pool.push(value) - 1
+        return i
+      })
+      refs[mode].flea = flea
+      continue
+    }
     const rows = k === 'index' ? Object.entries(db.index) : db[k]
     refs[mode][k] = rows.map((row) => {
       const value = JSON.stringify(row)
@@ -32,7 +45,8 @@ const source =
   `module.exports=function snapshot(mode) {
   const db={manifest:pack.manifest,guides:pack.guides}
   const ref=pack.refs[mode]
-  for(const k of ['tasks','items','hideout']) db[k]=ref[k].map(i=>pack.pools[k][i])
+  for(const k of ['tasks','hideout']) db[k]=ref[k].map(i=>pack.pools[k][i])
+  db.items=ref.items.map((i,idx)=>Object.assign({},pack.pools.items[i],{flea:ref.flea[idx]}))
   db.index={}
   for(const i of ref.index) {
     const pair=pack.pools.index[i]

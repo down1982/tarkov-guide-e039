@@ -1,4 +1,4 @@
-const { search, detail } = require('../../shared/query')
+const { search, detail, keepAdvice, planRoute } = require('../../shared/query')
 const $ = (id) => document.getElementById(id)
 
 let mode = 'pve',
@@ -9,18 +9,18 @@ let mode = 'pve',
   chatSession
 
 const labels = {
-  tasks: '任务名称、商人或目标',
-  items: '物品或简称',
-  hideout: '设施名称',
-  guides: '标题或关键词',
+  tasks: '任务、地图、商人或黑话（如 3x4 / 俄商 / 末路）',
+  items: '物品名或中文黑话（如 显卡 / 大灯 / 大包 / U盘）',
+  hideout: '设施名称或黑话（如 工作台 / 洗脚圈 / 矿场）',
+  guides: '标题、机制或关键词（如 末路 / UNTAR / Kappa）',
 }
 
 const types = {
   findItem: '寻找',
   giveItem: '上交',
   plantItem: '放置',
-  buildWeapon: '改装',
   mark: '标记',
+  buildWeapon: '改装',
   useItem: '使用',
 }
 
@@ -65,6 +65,18 @@ function classifyObjective(text, rawType) {
   return { icon: 'level', cls: '', title: '目标' }
 }
 
+function fmtRub(value) {
+  if (!value) return '—'
+  return value.toLocaleString('en-US') + ' ₽'
+}
+
+function fmtShortRub(value) {
+  if (!value) return ''
+  if (value >= 1000000) return (value / 1000000).toFixed(1) + 'M'
+  if (value >= 1000) return Math.round(value / 1000) + 'k'
+  return String(value)
+}
+
 function add(parent, tag, text, cls) {
   const el = document.createElement(tag)
   if (text) el.textContent = text
@@ -106,6 +118,74 @@ function addEyebrows(chips) {
   }
 }
 
+function showRouteSummary() {
+  const mapName = $('map').value
+  if (!db || !mapName) return
+  current = null
+  for (const el of $('results').children) {
+    if (el.dataset.id) el.setAttribute('aria-pressed', 'false')
+  }
+  panel.replaceChildren()
+  panel.classList.remove('guide-article')
+  panel.scrollTop = 0
+
+  const plan = planRoute(db, {
+    map: mapName,
+    trader: $('trader').value,
+    kappa_only: $('kappa').checked,
+    season_only: mode === 'pvps' && $('season').checked,
+    limit: 30,
+  })
+  const route = plan.routes[0]
+  addEyebrows([
+    ['多任务路线汇总', 'is-accent'],
+    [mode.toUpperCase(), mode === 'pvps' ? 'is-indigo' : mode === 'pve' ? 'is-emerald' : ''],
+    [mapName, ''],
+  ])
+  add(panel, 'h1', mapName + ' · 进图路线与装备准备')
+
+  if (!route) {
+    add(panel, 'p', '当前筛选条件下该地图没有匹配任务。', 'detail-note')
+    return
+  }
+
+  const statSec = makeSection('本图概览', route.taskCount + ' 个任务')
+  add(
+    statSec,
+    'p',
+    `当前筛选共命中 ${plan.totalMatched} 个任务（下方汇总前 ${plan.included} 个），含 Kappa 必需 ${route.kappaCount} 个` +
+      (route.seasonCount ? `、赛季任务 ${route.seasonCount} 个。` : '。'),
+    'detail-note'
+  )
+
+  const keySec = makeSection('必带钥匙清单', route.requiredKeys.length)
+  if (route.requiredKeys.length) {
+    const chips = add(keySec, 'div', '', 'chip-list')
+    for (const k of route.requiredKeys) add(chips, 'span', k, 'badge badge-count')
+  } else {
+    add(keySec, 'p', '当前所列任务无强制钥匙要求', 'detail-note')
+  }
+
+  const bringSec = makeSection('进图必带放置/标记道具', route.bringItems.length)
+  if (route.bringItems.length) {
+    const chips = add(bringSec, 'div', '', 'chip-list')
+    for (const item of route.bringItems) add(chips, 'span', item, 'badge badge-fir')
+  } else {
+    add(bringSec, 'p', '当前所列任务无需额外带入标记器或干扰器', 'detail-note')
+  }
+
+  const listSec = makeSection('串联任务列表', route.tasks.length)
+  const chips = add(listSec, 'div', '', 'chip-list')
+  for (const t of route.tasks) {
+    const btn = add(chips, 'button', t.name + ' · ' + t.trader + (t.level ? ' Lv.' + t.level : ''), 'link')
+    btn.type = 'button'
+    btn.onclick = () => {
+      const target = db.tasks.find((x) => x.id === t.id)
+      if (target) show(target)
+    }
+  }
+}
+
 function show(row) {
   if (!row) return
   current = row
@@ -121,11 +201,18 @@ function show(row) {
     addEyebrows([
       [row.trader, ''],
       [row.level ? 'Lv.' + row.level : '', ''],
+      ...(row.maps || []).slice(0, 3).map((m) => [m, '']),
       [row.kappa ? 'Kappa 必需' : '', 'is-accent'],
       [row.season ? '赛季专属' : '', 'is-indigo'],
     ])
     add(panel, 'h1', row.title || row.name)
     if (t.source) add(panel, 'div', '赛季补充资料，具体条件请以游戏内为准。', 'detail-banner')
+
+    if (t.keys?.length) {
+      const keySec = makeSection('必带钥匙', t.keys.length)
+      const chips = add(keySec, 'div', '', 'chip-list')
+      for (const k of t.keys) add(chips, 'span', k, 'badge badge-count')
+    }
 
     if (t.traders.length) {
       const trSec = makeSection('商人要求', t.traders.length)
@@ -160,17 +247,41 @@ function show(row) {
         button.onclick = () => {
           $('q').value = node.id
           $('trader').value = ''
+          $('map').value = ''
           $('kappa').checked = $('season').checked = false
           render()
         }
       }
     }
   } else if (tab === 'items') {
+    const adv = keepAdvice(row)
     addEyebrows([
       [row.short, ''],
-      [row.fir ? '含 FIR 需求' : '', 'is-emerald'],
+      [adv.slots + ' 格', ''],
+      [adv.verdict, adv.priority === 'critical' ? 'is-accent' : adv.priority === 'high' ? 'is-emerald' : ''],
+      [adv.noFlea ? '禁跳蚤' : '', 'is-indigo'],
     ])
     add(panel, 'h1', row.title || row.name)
+
+    const econSec = makeSection('留卖建议 · ' + mode.toUpperCase(), adv.verdict)
+    add(econSec, 'p', adv.sellNote, 'detail-note')
+    addLine(
+      econSec,
+      '跳蚤参考价',
+      adv.flea
+        ? [
+            [fmtRub(adv.flea), 'badge-count'],
+            [fmtRub(adv.fleaPerSlot) + '/格', ''],
+          ]
+        : [[adv.noFlea ? '禁跳蚤' : '当前模式暂无跳蚤价', '']]
+    )
+    if (adv.trader) {
+      addLine(econSec, '最高回收商人 · ' + adv.trader.name, [
+        [fmtRub(adv.trader.price), 'badge-fir'],
+        [fmtRub(adv.traderPerSlot) + '/格', ''],
+      ])
+    }
+
     const sec = makeSection('用途与数量', row.uses.length)
     for (const u of row.uses) {
       const badges = []
@@ -219,18 +330,34 @@ function show(row) {
   }
 }
 
-function populateTraders() {
-  const selectEl = $('trader')
-  if (!selectEl || !db) return
-  const prev = selectEl.value
-  const traders = Array.from(new Set(db.tasks.map((t) => t.trader).filter(Boolean)))
-  selectEl.replaceChildren()
-  add(selectEl, 'option', '全部商人').value = ''
-  for (const name of traders) {
-    const opt = add(selectEl, 'option', name)
-    opt.value = name
+function populateFilters() {
+  if (!db) return
+  const traderEl = $('trader')
+  if (traderEl) {
+    const prev = traderEl.value
+    const traders = Array.from(new Set(db.tasks.map((t) => t.trader).filter(Boolean)))
+    traderEl.replaceChildren()
+    add(traderEl, 'option', '全部商人').value = ''
+    for (const name of traders) {
+      const opt = add(traderEl, 'option', name)
+      opt.value = name
+    }
+    traderEl.value = traders.includes(prev) ? prev : ''
   }
-  selectEl.value = traders.includes(prev) ? prev : ''
+  const mapEl = $('map')
+  if (mapEl) {
+    const prevMap = mapEl.value
+    const maps = Array.from(new Set(db.tasks.flatMap((t) => t.maps || []))).sort((a, b) =>
+      a.localeCompare(b, 'zh-CN')
+    )
+    mapEl.replaceChildren()
+    add(mapEl, 'option', '全部地图').value = ''
+    for (const name of maps) {
+      const opt = add(mapEl, 'option', name)
+      opt.value = name
+    }
+    mapEl.value = maps.includes(prevMap) ? prevMap : ''
+  }
 }
 
 function more(start) {
@@ -242,12 +369,16 @@ function more(start) {
 
     const meta = add(btn, 'span', '', 'row-meta')
     if (tab === 'tasks') {
-      add(meta, 'span', row.trader + (row.level ? ' · Lv.' + row.level : ''))
+      const mapLabel = row.maps?.length ? ' · ' + row.maps[0] + (row.maps.length > 1 ? '+' : '') : ''
+      add(meta, 'span', row.trader + (row.level ? ' · Lv.' + row.level : '') + mapLabel)
       if (row.kappa) add(meta, 'span', 'Kappa', 'badge badge-count')
       if (row.season) add(meta, 'span', '赛季', 'badge badge-season')
     } else if (tab === 'items') {
-      add(meta, 'span', row.short || '')
-      if (row.fir) add(meta, 'span', 'FIR', 'badge badge-fir')
+      const adv = keepAdvice(row)
+      const perSlot = adv.fleaPerSlot || adv.traderPerSlot
+      add(meta, 'span', (row.short || '') + (perSlot ? ' · ' + fmtShortRub(perSlot) + '/格' : ''))
+      if (adv.priority === 'critical') add(meta, 'span', '必留', 'badge badge-count')
+      else if (row.fir) add(meta, 'span', 'FIR', 'badge badge-fir')
     } else if (tab === 'hideout') {
       add(meta, 'span', (row.levels?.length || 0) + ' 个等级')
     } else {
@@ -271,15 +402,18 @@ function more(start) {
 function render() {
   $('chat').hidden = tab !== 'chat'
   $('lookup').hidden = tab === 'chat'
+  $('map').hidden = tab !== 'tasks'
   $('trader').hidden = tab !== 'tasks'
   $('kappaLabel').hidden = tab !== 'tasks'
   $('seasonLabel').hidden = tab !== 'tasks' || mode !== 'pvps'
+  $('routeBtn').hidden = tab !== 'tasks' || !$('map').value
   $('firLabel').hidden = $('usage').hidden = tab !== 'items'
 
   if (tab === 'chat' || !db) return
   $('q').placeholder = '搜索' + labels[tab] + '…'
   rows = search(db, tab, {
     query: $('q').value,
+    map: tab === 'tasks' ? $('map').value : '',
     trader: tab === 'tasks' ? $('trader').value : '',
     kappa_only: $('kappa').checked,
     season_only: mode === 'pvps' && $('season').checked,
@@ -321,7 +455,7 @@ async function load(target) {
     const value = await res.json()
     if (mode !== target) return
     db = { ...value, guides: value.guides.filter((g) => g.modes.includes(mode)) }
-    populateTraders()
+    populateFilters()
     $('version').textContent = 'EFT ' + db.manifest.gameVersion + ' · ' + db.manifest.syncedAt.slice(0, 10)
     render()
   } catch {
@@ -343,7 +477,8 @@ for (const b of document.querySelectorAll('[data-tab]'))
     render()
   }
 
-for (const id of ['q', 'trader', 'usage', 'fir', 'kappa', 'season']) $(id).oninput = render
+for (const id of ['q', 'map', 'trader', 'usage', 'fir', 'kappa', 'season']) $(id).oninput = render
+$('routeBtn').onclick = showRouteSummary
 
 for (const chip of document.querySelectorAll('[data-sample]')) {
   chip.onclick = () => {

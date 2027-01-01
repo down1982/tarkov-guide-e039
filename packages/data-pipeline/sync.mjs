@@ -38,7 +38,7 @@ const stats = {}
 const permanent = new Set()
 for (const mode of modes) {
   const raw = {}
-  for (const kind of ['tasks', 'traders', 'items', 'hideout']) {
+  for (const kind of ['tasks', 'traders', 'items', 'hideout', 'maps']) {
     const keys = [kind, kind + '_zh']
     await Promise.all(
       keys.map(async (k) => {

@@ -1,22 +1,87 @@
 <view class="page">
-  <view class="bar"><text class="eyebrow">EFT {{version}} / 速查</text><view class="row">
-    <view wx:for="{{modes}}" wx:key="*this" data-field="mode" data-index="{{index}}" bindtap="change" class="chip {{mode===index?'active':''}}">{{item}}</view>
-  </view></view>
+  <view class="bar brand-bar">
+    <view class="brand-wrap">
+      <text class="eyebrow">TARKOV GUIDE</text>
+      <text class="version-pill">EFT {{version}}</text>
+    </view>
+    <view class="mode-group">
+      <view
+        wx:for="{{modes}}"
+        wx:key="*this"
+        data-field="mode"
+        data-index="{{index}}"
+        bindtap="change"
+        class="mode-chip {{mode===index?'mode-chip-active':''}}"
+      >
+        <view class="dot {{index===0?'dot-pve':index===1?'dot-pvp':'dot-pvps'}}"></view>
+        <text>{{item}}</text>
+      </view>
+    </view>
+  </view>
+
   <view class="bar tabs">
-    <view wx:for="{{tabs}}" wx:key="*this" data-field="tab" data-index="{{index}}" bindtap="change" class="tab {{tab===index?'selected':''}}">{{item}}</view>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="*this"
+      data-field="tab"
+      data-index="{{index}}"
+      bindtap="change"
+      class="tab {{tab===index?'selected':''}}"
+    >{{item}}</view>
   </view>
-  <input class="search" data-field="query" bindinput="input" value="{{query}}" placeholder="输入名称、关键词或别名" maxlength="120"/>
-  <view class="row" wx:if="{{tab===0}}">
-    <switch type="checkbox" color="#c94720" checked="{{kappa}}" data-field="kappa" bindchange="input"/>Kappa 必需
-    <block wx:if="{{mode===2}}"><switch type="checkbox" color="#c94720" checked="{{season}}" data-field="season" bindchange="input"/>赛季专属</block>
+
+  <input
+    class="search"
+    placeholder-class="placeholder"
+    data-field="query"
+    bindinput="input"
+    value="{{query}}"
+    placeholder="搜任务、物品、地图或黑话（如 显卡/大灯/末路/3x4）"
+    maxlength="120"
+  />
+
+  <view class="row filter-row" wx:if="{{tab===0}}">
+    <picker range="{{maps}}" value="{{mapIndex}}" data-field="mapIndex" bindchange="input">
+      <view class="chip">{{maps[mapIndex]}} ▾</view>
+    </picker>
+    <picker range="{{traders}}" value="{{traderIndex}}" data-field="traderIndex" bindchange="input">
+      <view class="chip">{{traders[traderIndex]}} ▾</view>
+    </picker>
+    <view class="toggle-pill {{kappa?'toggle-pill-on':''}}">
+      <switch type="checkbox" color="#cbb27c" checked="{{kappa}}" data-field="kappa" bindchange="input" />
+      <text>Kappa</text>
+    </view>
+    <view class="toggle-pill {{season?'toggle-pill-on':''}}" wx:if="{{mode===2}}">
+      <switch type="checkbox" color="#818cf8" checked="{{season}}" data-field="season" bindchange="input" />
+      <text>赛季专属</text>
+    </view>
   </view>
-  <view class="row" wx:if="{{tab===1}}">
-    <switch type="checkbox" color="#c94720" checked="{{fir}}" data-field="fir" bindchange="input"/>仅 FIR
-    <picker range="{{usages}}" value="{{usage}}" data-field="usage" bindchange="input"><view class="chip">{{usages[usage]}} ▾</view></picker>
+
+  <view class="row filter-row" wx:if="{{tab===1}}">
+    <picker range="{{usages}}" value="{{usage}}" data-field="usage" bindchange="input">
+      <view class="chip">{{usages[usage]}} ▾</view>
+    </picker>
+    <view class="toggle-pill {{fir?'toggle-pill-on':''}}">
+      <switch type="checkbox" color="#34d399" checked="{{fir}}" data-field="fir" bindchange="input" />
+      <text>仅 FIR</text>
+    </view>
   </view>
-  <view class="bar"><text class="muted">{{total}} 条记录 · tarkov.dev</text><view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view></view>
+
+  <view class="bar meta-bar">
+    <text class="dim">{{total}} 条记录 · 数据源 tarkov.dev</text>
+    <view wx:if="{{ai}}" class="accent" bindtap="ask">攻略问答 ↗</view>
+  </view>
+
   <view wx:for="{{rows}}" wx:key="id" class="card bar" data-id="{{item.id}}" bindtap="open">
-    <view><view class="title">{{item.name}}</view><text class="muted">{{item.meta}}</text></view><text>›</text>
+    <view class="card-main">
+      <view class="title">{{item.name}}</view>
+      <text class="muted">{{item.meta}}</text>
+      <view class="badge-row" wx:if="{{item.tag}}">
+        <text class="badge {{item.tagTone}}">{{item.tag}}</text>
+      </view>
+    </view>
+    <text class="card-arrow">›</text>
   </view>
-  <view wx:if="{{!total}}" class="card">没有匹配结果，试试取消筛选。</view>
+
+  <view wx:if="{{!total}}" class="card empty-card">没有匹配结果，试试换个黑话或取消筛选。</view>
 </view>

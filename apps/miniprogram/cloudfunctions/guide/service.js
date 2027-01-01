@@ -1,7 +1,14 @@
 const { prompt, clip } = require('./context')
 const { modes, query } = require('./query')
 const models = ['deepseek-v4.1-flash-1214', 'hy4-flash', 'hy4']
-const tools = ['search_tasks', 'search_items', 'get_task_detail', 'get_hideout_requirements', 'search_guides']
+const tools = [
+  'search_tasks',
+  'search_items',
+  'get_task_detail',
+  'get_hideout_requirements',
+  'search_guides',
+  'plan_map_route',
+]
 
 function createGuide(cloud, env) {
   const cache = new Map()
@@ -38,6 +45,7 @@ function createGuide(cloud, env) {
           return { error: '查询无效' }
         return query(db, event.tool, {
           query: event.query,
+          map: event.map || (event.tool === 'plan_map_route' ? event.query : undefined),
           station: event.query,
           task_id_or_name: event.query,
           fir_only: event.fir_only === true,

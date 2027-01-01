@@ -50,11 +50,12 @@ codex mcp add tarkov-e039 --url http://127.0.0.1:8787/mcp
 |工具|建议核对|
 |---|---|
 |get_meta_manifest|uuid、version 和三模式统计|
-|search_tasks|`{"mode":"pvps","season_only":true,"query":"UNTAR"}`|
-|get_task_detail|`{"task_id_or_name":"收藏家"}` 的 chain、unlocks、traders、objectives 和 items|
-|search_items|`{"usage":"collector","fir_only":true,"limit":50}` 的 44 件收藏品|
+|search_tasks|`{"mode":"pvps","season_only":true,"query":"UNTAR"}` 或按 `map:"海关"` 筛选|
+|get_task_detail|`{"task_id_or_name":"收藏家"}` 的 chain、unlocks、maps、keys、traders、objectives 和 items|
+|search_items|`{"usage":"collector","fir_only":true,"limit":50}` 的 44 件收藏品及 `advice` 留卖建议|
 |get_hideout_requirements|`{"station":"工作台","level":2}` 的升级材料|
-|search_guides|`{"tag":"UNTAR"}` 的检查点规则|
+|search_guides|`{"tag":"末路"}` 或 `{"tag":"UNTAR"}` 的机制规则|
+|plan_map_route|`{"mode":"pve","map":"海关","max_level":15}` 的单图任务串联、必带钥匙与标记道具|
 
 ## 3　EdgeOne Pages / Makers
 

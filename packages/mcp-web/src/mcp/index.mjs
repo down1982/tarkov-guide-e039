@@ -16,18 +16,23 @@ function tool(name, description, properties = {}, required = []) {
 }
 const tools = [
   tool('get_meta_manifest', '游戏版本、项目 UUID、同步时间、模式统计与攻略清单'),
-  tool('search_tasks', '按关键词或商人查询任务', {
+  tool('search_tasks', '按关键词、商人、地图或等级查询任务（支持中文黑话与别名）', {
     mode,
     query: string,
     trader: string,
+    map: string,
+    max_level: { type: 'integer', minimum: 0, maximum: 100 },
     kappa_only: boolean,
     season_only: boolean,
     ...paging,
   }),
-  tool('get_task_detail', '按 ID 或名称查前置链、后续、目标和物品', { mode, task_id_or_name: string }, [
-    'task_id_or_name',
-  ]),
-  tool('search_items', '查留物及每个用途的 FIR 条件', {
+  tool(
+    'get_task_detail',
+    '按 ID 或名称查前置链、后续、地图、必带钥匙、目标和物品',
+    { mode, task_id_or_name: string },
+    ['task_id_or_name']
+  ),
+  tool('search_items', '查留物、用途 FIR 条件及本模式跳蚤/商人参考价与留卖建议（支持中文黑话）', {
     mode,
     query: string,
     fir_only: boolean,
@@ -40,7 +45,22 @@ const tools = [
     level: { type: 'integer', minimum: 1, maximum: 100 },
     ...paging,
   }),
-  tool('search_guides', '查机制与版本攻略', { mode, query: string, tag: string, ...paging }),
+  tool('search_guides', '查 1.4.0 机制、新图末路、三模式与赛季攻略', {
+    mode,
+    query: string,
+    tag: string,
+    ...paging,
+  }),
+  tool('plan_map_route', '按地图或任务列表串联规划单局路线，自动汇总必带钥匙、标记道具与前置提示', {
+    mode,
+    map: string,
+    task_ids_or_names: { type: 'array', items: string, maxItems: 12 },
+    trader: string,
+    max_level: { type: 'integer', minimum: 0, maximum: 100 },
+    kappa_only: boolean,
+    season_only: boolean,
+    limit: { type: 'integer', minimum: 1, maximum: 30 },
+  }),
 ]
 function valid(schema, args) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return false
@@ -50,6 +70,14 @@ function valid(schema, args) {
     const p = schema.properties[k]
     if (p.enum) return p.enum.includes(v)
     if (p.type === 'integer') return Number.isInteger(v) && v >= p.minimum && v <= p.maximum
+    if (p.type === 'array')
+      return (
+        Array.isArray(v) &&
+        v.length <= (p.maxItems || 12) &&
+        v.every(
+          (item) => typeof item === 'string' && item.trim() && item.length <= (p.items?.maxLength || 120)
+        )
+      )
     return typeof v === p.type && (p.type !== 'string' || v.length <= p.maxLength)
   })
 }
@@ -68,7 +96,7 @@ export async function rpc(body, version, load) {
       result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'tarkov-guide-e039', version: '1.0.0', title: 'Tarkov Guide e039' },
+        serverInfo: { name: 'tarkov-guide-e039', version: '1.1.0', title: 'Tarkov Guide e039' },
         instructions: '只读攻略数据 · e039b329-6dad-4a2f-bf70-2613209245f2。请先选择 pve、pvp 或 pvps 模式。',
       },
     })

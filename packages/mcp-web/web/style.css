@@ -290,12 +290,9 @@ code,
 .nav-tabs button[aria-pressed='true']::after {
   content: '';
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--accent);
+  inset-inline: 10px;
+  inset-block-end: 0;
+  border-block-end: 2px solid var(--accent);
 }
 
 .nav-tab-ai {
@@ -467,6 +464,29 @@ code,
   height: 14px;
   margin: 0;
   accent-color: var(--accent);
+}
+
+.action-pill {
+  height: 38px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+}
+
+.action-pill:hover {
+  background: var(--accent);
+  color: #11161d;
 }
 
 /* Split Master-Detail Panel */
@@ -1076,16 +1096,31 @@ code,
     gap: 8px;
   }
 
+  .topbar-left {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .nav-tabs {
     order: 3;
     width: 100%;
     border-top: 1px solid var(--border);
     padding-top: 2px;
     overflow-x: auto;
+    scroll-snap-type: inline proximity;
+    scrollbar-width: none;
     justify-content: space-between;
   }
 
+  .nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
   .nav-tabs button {
+    flex: none;
+    scroll-snap-align: start;
     padding: 10px 8px;
     font-size: 13px;
   }
@@ -1101,7 +1136,7 @@ code,
   }
 
   .columns {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .list-pane {
@@ -1120,6 +1155,19 @@ code,
 
   .search-wrap {
     flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .filter-group {
+    width: 100%;
+  }
+
+  .controls select {
+    max-width: 100%;
+  }
+
+  .key-details {
+    flex-basis: 100%;
   }
 
   .chat-card {
@@ -1128,5 +1176,22 @@ code,
 
   .statusbar-inner {
     padding: 10px 12px;
+  }
+}
+
+@media (max-width: 440px) {
+  .brand-id {
+    display: none;
+  }
+
+  .brand {
+    font-size: 14px;
+    gap: 7px;
+  }
+
+  .mode-switch button {
+    padding: 4px 7px;
+    font-size: 11.5px;
+    gap: 4px;
   }
 }

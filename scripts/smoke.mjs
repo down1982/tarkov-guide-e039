@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { existsSync, mkdirSync } from 'node:fs'
 import { unstable_dev } from 'wrangler'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { chromium } from 'playwright'
-import { mkdirSync } from 'node:fs'
+
 const worker = await unstable_dev('packages/mcp-web/src/worker.mjs', {
   config: 'packages/mcp-web/wrangler.toml',
   ip: '127.0.0.1',
@@ -16,18 +17,27 @@ const client = new Client({ name: 'e039-smoke', version: '1.0' })
 let browser
 try {
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base)))
-  assert.equal((await client.listTools()).tools.length, 6)
+  assert.equal((await client.listTools()).tools.length, 7)
   for (const [name, args, check] of [
     ['get_meta_manifest', {}, (r) => r.uuid.startsWith('e039')],
     ['search_tasks', { mode: 'pvps', season_only: true, query: 'UNTAR' }, (r) => r.total >= 1],
     ['get_task_detail', { mode: 'pvp', task_id_or_name: '收藏家' }, (r) => r.objectives.length === 44],
-    ['search_items', { usage: 'collector', fir_only: true }, (r) => r.total === 44],
+    [
+      'search_items',
+      { usage: 'collector', fir_only: true },
+      (r) => r.total === 44 && r.results[0].advice?.priority === 'critical',
+    ],
     [
       'get_hideout_requirements',
       { station: '工作台', level: 2 },
       (r) => r.results[0].levels[0].materials.length > 0,
     ],
     ['search_guides', { tag: 'UNTAR' }, (r) => r.results[0].sections.length > 0],
+    [
+      'plan_map_route',
+      { mode: 'pve', map: '海关', max_level: 15 },
+      (r) => r.routes[0]?.map === '海关' && r.routes[0].taskCount > 0,
+    ],
   ]) {
     const response = await client.callTool({ name, arguments: args })
     assert(!response.isError && check(response.structuredContent), name)
@@ -46,7 +56,13 @@ try {
   }
   console.log('Limiter', statuses)
   assert.deepEqual(statuses, [422, 422, 422, 422, 422, 422, 429])
-  browser = await chromium.launch({ channel: process.platform === 'win32' ? 'chrome' : undefined })
+  const channel =
+    process.platform === 'win32'
+      ? 'chrome'
+      : process.platform === 'darwin' && existsSync('/Applications/Google Chrome.app')
+        ? 'chrome'
+        : undefined
+  browser = await chromium.launch({ channel })
   mkdirSync('.cache', { recursive: true })
   for (const width of [1366, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } })
@@ -65,17 +81,22 @@ try {
     await page.screenshot({ path: '.cache/web-' + width + '.png', fullPage: true })
     await page.click('#detail button')
     assert.doesNotMatch(await page.innerText('h1:visible'), /^收藏家$/)
+    await page.fill('#q', '')
+    await page.selectOption('#map', '海关')
+    await page.click('#routeBtn')
+    assert.match(await page.innerText('#detail'), /必带钥匙清单/)
     await page.click('[data-tab=items]')
     await page.selectOption('#usage', 'collector')
     await page.check('#fir')
     assert.match(await page.innerText('#count'), /^44 /)
+    assert.match(await page.innerText('#detail'), /留卖建议/)
     await page.click('[data-tab=hideout]')
     await page.fill('#q', '工作台')
     assert.match(await page.innerText('#detail'), /Lv.2/)
     await page.click('[data-mode=pvps]')
     await page.click('[data-tab=guides]')
     await page.fill('#q', 'UNTAR')
-    await page.getByText('过检查点', { exact: true }).waitFor()
+    await page.getByText('过检查点与交战规则', { exact: true }).waitFor()
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await page.click('[data-tab=chat]')
     await page.waitForSelector('#question')

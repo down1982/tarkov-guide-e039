@@ -1,23 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { supplement } from './season.mjs'
 
 const sorted = (rows) => rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-const aliases = {
-  prapor: '俄商 大叔',
-  therapist: '医生 大妈',
-  peacekeeper: '美商',
-  skier: '滑雪者',
-  mechanic: '机械师',
-  ragman: '服装商',
-  jaeger: '森林商 耶格',
-  fence: '黑商 围栏',
-  collector: '卡帕 3x4 Kappa 收藏品',
-  medstation: '医疗站 医疗台',
-  lavatory: '厕所 卫生间',
-  'graphics-card': '显卡 GPU',
-  'ledx-skin-transilluminator': '大灯 LEDX',
-  'salewa-first-aid-kit': '大包 萨勒瓦 萨莱瓦',
-}
+const aliasFile = fileURLToPath(new URL('../../data/aliases_zh.json', import.meta.url))
+const aliasTable = JSON.parse(readFileSync(aliasFile, 'utf8'))
+
 function objective(o, zh) {
   const text = zh[o.description]?.trim()
   assert(text, 'Missing objective translation ' + o.description)
@@ -37,26 +26,70 @@ function objective(o, zh) {
   }
 }
 
+function bestTrader(item, raw, traderName) {
+  let best = null
+  for (const offer of item.sellToTrader || []) {
+    if (!offer || typeof offer.priceRUB !== 'number' || offer.priceRUB <= 0) continue
+    if (!best || offer.priceRUB > best.priceRUB) best = offer
+  }
+  if (!best || !raw.traders[best.trader]) return undefined
+  return { name: traderName(best.trader), price: Math.round(best.priceRUB) }
+}
+
 export function normalize(mode, raw, permanent) {
-  const { tasks_zh: tz, items_zh: iz, hideout_zh: hz, traders_zh: rz } = raw
+  const { tasks_zh: tz, items_zh: iz, hideout_zh: hz, traders_zh: rz, maps_zh: mz = {} } = raw
+  const mapsById = raw.maps?.maps || {}
   const trader = (id) => rz[raw.traders[id].name] || raw.traders[id].normalizedName
-  const tasks = Object.values(raw.tasks.tasks).map((t) => ({
-    id: t.id,
-    name: tz[t.name]?.trim(),
-    slug: t.normalizedName,
-    trader: trader(t.trader),
-    level: t.minPlayerLevel,
-    kappa: !!t.kappaRequired,
-    season: mode === 'pvps' && !permanent.has(t.id),
-    requires: t.taskRequirements,
-    traders: t.traderRequirements.map((r) => ({
-      trader: trader(r.trader),
-      type: r.requirementType,
-      op: r.compareMethod,
-      value: r.value,
-    })),
-    objectives: t.objectives.map((o) => objective(o, tz)),
-  }))
+  const mapInfo = (id) => {
+    const m = mapsById[id]
+    if (!m) return null
+    const name = mz[m.name]?.trim() || m.normalizedName
+    return { id, slug: m.normalizedName, name }
+  }
+  const mapSlugsByName = new Map()
+  for (const m of Object.values(mapsById)) {
+    const name = mz[m.name]?.trim() || m.normalizedName
+    if (name && m.normalizedName) mapSlugsByName.set(name, m.normalizedName)
+  }
+
+  const tasks = Object.values(raw.tasks.tasks).map((t) => {
+    const mapIds = new Set()
+    if (t.map) mapIds.add(t.map)
+    for (const o of t.objectives || []) {
+      for (const mid of o.maps || []) mapIds.add(mid)
+      for (const z of o.zones || []) if (z.map) mapIds.add(z.map)
+    }
+    const keyNames = new Set()
+    for (const nk of t.neededKeys || []) {
+      if (nk.map) mapIds.add(nk.map)
+      for (const kid of nk.keys || []) {
+        const ki = raw.items.items[kid]
+        const name = ki && iz[ki.name]?.trim()
+        if (name) keyNames.add(name)
+      }
+    }
+    const maps = [...new Set([...mapIds].map((id) => mapInfo(id)?.name).filter(Boolean))].sort()
+    const keys = [...keyNames].sort()
+    return {
+      id: t.id,
+      name: tz[t.name]?.trim(),
+      slug: t.normalizedName,
+      trader: trader(t.trader),
+      level: t.minPlayerLevel,
+      kappa: !!t.kappaRequired,
+      season: mode === 'pvps' && !permanent.has(t.id),
+      maps: maps.length ? maps : undefined,
+      keys: keys.length ? keys : undefined,
+      requires: t.taskRequirements,
+      traders: t.traderRequirements.map((r) => ({
+        trader: trader(r.trader),
+        type: r.requirementType,
+        op: r.compareMethod,
+        value: r.value,
+      })),
+      objectives: t.objectives.map((o) => objective(o, tz)),
+    }
+  })
   if (mode === 'pvps') supplement(tasks)
   sorted(tasks)
   const hideout = sorted(
@@ -85,15 +118,23 @@ export function normalize(mode, raw, permanent) {
   function use(id, usage) {
     const item = raw.items.items[id]
     assert(item, 'Unknown item ' + id)
-    if (!byId.has(id))
+    if (!byId.has(id)) {
+      const noFlea = Array.isArray(item.types) && item.types.includes('noFlea')
+      const fleaRaw = noFlea ? null : item.avg24hPrice || item.lastLowPrice || null
+      const flea = typeof fleaRaw === 'number' && fleaRaw > 0 ? Math.round(fleaRaw) : null
       byId.set(id, {
         id,
         name: iz[item.name],
         short: iz[item.shortName],
         slug: item.normalizedName,
+        slots: Math.max(1, (item.width || 1) * (item.height || 1)),
+        flea,
+        noFlea: noFlea || undefined,
+        trader: bestTrader(item, raw, trader),
         fir: false,
         uses: [],
       })
+    }
     const row = byId.get(id)
     row.fir ||= usage.fir
     row.uses.push(usage)
@@ -120,16 +161,30 @@ export function normalize(mode, raw, permanent) {
       }
   const items = sorted([...byId.values()])
   const index = {}
-  for (const row of [...tasks, ...hideout, ...items]) {
+  for (const row of tasks) {
+    const mapAliases = (row.maps || []).flatMap((name) => {
+      const slug = mapSlugsByName.get(name)
+      return [name, slug, slug ? aliasTable.maps[slug] : null]
+    })
     index[row.id] = [
       row.name,
-      row.short,
       row.slug,
-      aliases[row.slug],
+      aliasTable.tasks[row.slug],
       row.trader,
-      aliases[row.trader?.toLowerCase()],
-      row.source === 'supplement' ? 'UNTAR 蓝盔' : null,
+      aliasTable.traders[row.trader?.toLowerCase()],
+      ...mapAliases,
+      ...(row.keys || []),
+      row.source === 'supplement' ? 'UNTAR 蓝盔 赛季2' : null,
     ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+  }
+  for (const row of hideout) {
+    index[row.id] = [row.name, row.slug, aliasTable.hideout[row.slug]].filter(Boolean).join(' ').toLowerCase()
+  }
+  for (const row of items) {
+    index[row.id] = [row.name, row.short, row.slug, aliasTable.items[row.slug]]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()

@@ -40,24 +40,30 @@ export function buildLinks(m) {
     '',
     '> EFT ' +
       m.gameVersion +
-      ' 中文攻略，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。',
+      ' 中文攻略与三模式标准数据，来源 tarkov.dev。按 pve / pvp / pvps 选取对应分区，补充任务标有 source=supplement。支持中文黑话直搜、模式隔离物价/留物建议及多任务按图路线聚合。',
     '',
     '## 数据集',
     '',
     ...['manifest', 'tasks', 'items', 'hideout', 'search-index', 'guides'].map(
       (n) => '- [' + n + '](' + root + 'generated/' + n + '.json)'
     ),
+    '- [aliases_zh](' + root + 'aliases_zh.json)',
     '',
     '## 攻略',
     '',
     ...m.guides.map((g) => '- [' + g.title + '](' + root + 'guides/' + g.id + '.md) ' + g.version),
+    '',
+    '## Remote MCP（公开只读）',
+    '',
+    '- 端点：部署域名 + `/mcp`（Streamable HTTP，只读零鉴权）',
+    '- 工具：`get_meta_manifest`、`search_tasks`、`get_task_detail`、`search_items`、`get_hideout_requirements`、`search_guides`、`plan_map_route`',
     '',
   ].join('\n')
 }
 
 export function validate(data) {
   const { manifest, guides } = data
-  assert(guides.length >= 3)
+  assert(guides.length >= 5)
   for (const mode of ['pve', 'pvp', 'pvps']) {
     const tasks = data.tasks[mode],
       items = data.items[mode],
@@ -85,13 +91,19 @@ export function validate(data) {
         t.objectives.every((o) => o.type && o.text && (!o.items || o.items.every((id) => itemIds.has(id)))),
         t.id
       )
+      if (t.maps) assert(Array.isArray(t.maps) && t.maps.every((x) => typeof x === 'string' && x), t.id)
+      if (t.keys) assert(Array.isArray(t.keys) && t.keys.every((x) => typeof x === 'string' && x), t.id)
     }
-    for (const i of items)
+    for (const i of items) {
       assert(
         i.uses.length &&
           i.uses.every((u) => (u.usage === 'hideout' ? stationIds.has(u.id) : taskIds.has(u.id))),
         i.id
       )
+      assert(Number.isInteger(i.slots) && i.slots >= 1, mode + ' slots ' + i.id)
+      assert(i.flea === null || (Number.isInteger(i.flea) && i.flea > 0), mode + ' flea ' + i.id)
+      if (i.trader) assert(i.trader.name && Number.isInteger(i.trader.price) && i.trader.price > 0, i.id)
+    }
     const collector = tasks.find((t) => t.slug === 'collector')
     assert(
       collector?.kappa && collector.level === 42 && stats.kappa === 11,

@@ -1,20 +1,122 @@
 // packages/shared/query.js
 var modes = ["pve", "pvp", "pvps"];
+var mapAliases = {
+  customs: "\u6D77\u5173",
+  woods: "\u68EE\u6797",
+  shoreline: "\u6D77\u5CB8\u7EBF",
+  interchange: "\u7ACB\u4EA4\u6865",
+  reserve: "\u50A8\u5907\u7AD9",
+  thelab: "\u5B9E\u9A8C\u5BA4",
+  lab: "\u5B9E\u9A8C\u5BA4",
+  labs: "\u5B9E\u9A8C\u5BA4",
+  lighthouse: "\u706F\u5854",
+  streetsoftarkov: "\u5854\u79D1\u592B\u8857\u533A",
+  streets: "\u5854\u79D1\u592B\u8857\u533A",
+  \u8857\u533A: "\u5854\u79D1\u592B\u8857\u533A",
+  groundzero: "\u4E2D\u5FC3\u533A",
+  gz: "\u4E2D\u5FC3\u533A",
+  \u65B0\u624B\u6751: "\u4E2D\u5FC3\u533A",
+  factory: "\u5DE5\u5382",
+  nightfactory: "\u591C\u95F4\u5DE5\u5382",
+  thelabyrinth: "\u8FF7\u5BAB",
+  labyrinth: "\u8FF7\u5BAB",
+  icebreaker: "\u7834\u51B0\u8239",
+  endoftheline: "\u672B\u8DEF",
+  eol: "\u672B\u8DEF",
+  \u6697\u5821: "\u672B\u8DEF",
+  \u5730\u4E0B\u6697\u5821: "\u672B\u8DEF",
+  terminal: "\u7801\u5934",
+  \u5546\u573A: "\u7ACB\u4EA4\u6865",
+  \u519B\u57FA: "\u50A8\u5907\u7AD9",
+  \u519B\u4E8B\u57FA\u5730: "\u50A8\u5907\u7AD9",
+  \u7597\u517B\u9662: "\u6D77\u5CB8\u7EBF",
+  \u6C34\u5382: "\u706F\u5854"
+};
 function normalize(text) {
   return String(text || "").toLowerCase().replace(/[\s_·×\-—]/g, (c) => c === "\xD7" ? "x" : "");
+}
+function resolveMapFilter(input) {
+  const key = normalize(input);
+  if (!key) return "";
+  return normalize(mapAliases[key] || input);
+}
+function matchesMap(maps, filter) {
+  if (!filter) return true;
+  if (!Array.isArray(maps) || !maps.length) return false;
+  return maps.some((m) => {
+    const nm = normalize(m);
+    return nm === filter || nm.includes(filter) || filter.includes(nm);
+  });
 }
 function page(rows, args) {
   const offset = args.offset || 0;
   const limit = args.limit || 20;
   return { total: rows.length, offset, results: rows.slice(offset, offset + limit) };
 }
-function search(db, kind, args) {
+function keepAdvice(item) {
+  var _a;
+  const slots = Math.max(1, item.slots || 1);
+  const uses = item.uses || [];
+  const hasCollector = uses.some((u) => u.usage === "collector");
+  const hasTaskFir = uses.some((u) => u.usage === "task" && u.fir);
+  const hasHideoutFir = uses.some((u) => u.usage === "hideout" && u.fir);
+  const hasTask = uses.some((u) => u.usage === "task");
+  const hasHideout = uses.some((u) => u.usage === "hideout");
+  let verdict = "\u6309\u9700\u7559";
+  let priority = "medium";
+  if (hasCollector) {
+    verdict = "\u5FC5\u7559 \xB7 \u6536\u85CF\u5BB6 FIR";
+    priority = "critical";
+  } else if (hasTaskFir) {
+    verdict = "\u5EFA\u8BAE\u7559 \xB7 \u4EFB\u52A1 FIR";
+    priority = "high";
+  } else if (hasHideoutFir) {
+    verdict = "\u5EFA\u8BAE\u7559 \xB7 \u85CF\u8EAB\u5904 FIR";
+    priority = "high";
+  } else if (hasTask && hasHideout) {
+    verdict = "\u6309\u9700\u7559 \xB7 \u4EFB\u52A1/\u85CF\u8EAB\u5904";
+  } else if (hasTask) {
+    verdict = "\u6309\u9700\u7559 \xB7 \u4EFB\u52A1";
+  } else if (hasHideout) {
+    verdict = "\u6309\u9700\u7559 \xB7 \u85CF\u8EAB\u5904";
+  }
+  const flea = typeof item.flea === "number" && item.flea > 0 ? item.flea : null;
+  const fleaPerSlot = flea ? Math.round(flea / slots) : null;
+  const traderPrice = ((_a = item.trader) == null ? void 0 : _a.price) > 0 ? item.trader.price : null;
+  const traderPerSlot = traderPrice ? Math.round(traderPrice / slots) : null;
+  let sellChannel = "unknown";
+  let sellNote = "\u6682\u65E0\u672C\u6A21\u5F0F\u53C2\u8003\u4EF7";
+  if (flea && (!traderPrice || flea > traderPrice)) {
+    sellChannel = "flea";
+    sellNote = "\u4F59\u91CF\u4F18\u5148\u8DF3\u86A4\uFF08\u7EA6 " + flea.toLocaleString("en-US") + " \u20BD\uFF0C" + fleaPerSlot.toLocaleString("en-US") + " \u20BD/\u683C\uFF09";
+  } else if (traderPrice) {
+    sellChannel = "trader";
+    const prefix = item.noFlea ? "\u7981\u8DF3\u86A4\uFF0C" : flea === null ? "\u672C\u6A21\u5F0F\u6682\u65E0\u8DF3\u86A4\u4EF7\uFF0C" : "";
+    sellNote = prefix + "\u4F59\u91CF\u5356\u7ED9 " + item.trader.name + "\uFF08" + traderPrice.toLocaleString("en-US") + " \u20BD\uFF0C" + traderPerSlot.toLocaleString("en-US") + " \u20BD/\u683C\uFF09";
+  }
+  return {
+    verdict,
+    priority,
+    slots,
+    flea,
+    fleaPerSlot,
+    noFlea: !!item.noFlea,
+    trader: item.trader || null,
+    traderPerSlot,
+    sellChannel,
+    sellNote
+  };
+}
+function search(db, kind, args = {}) {
   const terms = (args.query || "").trim().split(/\s+/).map(normalize).filter(Boolean);
+  const mapFilter = kind === "tasks" ? resolveMapFilter(args.map) : "";
   const matches = [];
   for (const row of db[kind]) {
     if (kind === "tasks") {
       if (args.kappa_only && !row.kappa || args.season_only && !row.season) continue;
       if (args.trader && normalize(row.trader) !== normalize(args.trader)) continue;
+      if (mapFilter && !matchesMap(row.maps, mapFilter)) continue;
+      if (typeof args.max_level === "number" && row.level !== null && row.level > args.max_level) continue;
     }
     if (kind === "items" && !row.uses.some(
       (u) => (!args.fir_only || u.fir) && (!args.usage || args.usage === u.usage || args.usage === "task" && u.usage === "collector")
@@ -36,8 +138,19 @@ function search(db, kind, args) {
   return matches.sort((a, b) => b.score - a.score).map((m) => m.row);
 }
 function summary(t) {
-  const { id, name, level, trader, kappa, season, source } = t;
-  return { id, name, level, trader, kappa, season, source };
+  var _a, _b;
+  const out = {
+    id: t.id,
+    name: t.name,
+    level: t.level,
+    trader: t.trader,
+    kappa: t.kappa,
+    season: t.season,
+    source: t.source
+  };
+  if ((_a = t.maps) == null ? void 0 : _a.length) out.maps = t.maps;
+  if ((_b = t.keys) == null ? void 0 : _b.length) out.keys = t.keys;
+  return out;
 }
 function detail(db, key) {
   const exact = db.tasks.filter((t) => [t.id, t.slug, t.name].some((s) => normalize(s) === normalize(key)));
@@ -69,6 +182,104 @@ function detail(db, key) {
   const items = db.items.filter((i) => ids.has(i.id)).map((i) => ({ id: i.id, name: i.name }));
   return { ...task, chain, unlocks, items };
 }
+function planRoute(db, args = {}) {
+  var _a;
+  const byId = new Map(db.tasks.map((t) => [t.id, t]));
+  const itemById = new Map(db.items.map((i) => [i.id, i.name]));
+  const mapFilter = resolveMapFilter(args.map);
+  const limit = Math.min(30, Math.max(1, args.limit || 15));
+  const unresolved = [];
+  let selected = [];
+  if (Array.isArray(args.task_ids_or_names) && args.task_ids_or_names.length) {
+    const picked = /* @__PURE__ */ new Map();
+    for (const rawKey of args.task_ids_or_names.slice(0, 12)) {
+      const exact = db.tasks.filter(
+        (t) => [t.id, t.slug, t.name].some((s) => normalize(s) === normalize(rawKey))
+      );
+      const hit = exact[0] || search(db, "tasks", { query: rawKey })[0];
+      if (!hit) {
+        unresolved.push(rawKey);
+        continue;
+      }
+      if (mapFilter && !matchesMap(hit.maps, mapFilter)) continue;
+      picked.set(hit.id, hit);
+    }
+    selected = [...picked.values()];
+  } else {
+    selected = search(db, "tasks", {
+      map: args.map,
+      trader: args.trader,
+      kappa_only: args.kappa_only,
+      season_only: args.season_only,
+      max_level: args.max_level
+    });
+  }
+  const totalMatched = selected.length;
+  const capped = selected.slice(0, limit);
+  const groups = /* @__PURE__ */ new Map();
+  function addToGroup(mapName, task) {
+    if (!groups.has(mapName)) groups.set(mapName, []);
+    groups.get(mapName).push(task);
+  }
+  for (const task of capped) {
+    const targets = ((_a = task.maps) == null ? void 0 : _a.length) ? mapFilter ? task.maps.filter((m) => matchesMap([m], mapFilter)) : task.maps : ["\u5168\u56FE / \u672A\u6307\u5B9A\u5730\u56FE"];
+    for (const mapName of targets.length ? targets : ["\u5168\u56FE / \u672A\u6307\u5B9A\u5730\u56FE"]) {
+      addToGroup(mapName, task);
+    }
+  }
+  const routes = [...groups.entries()].map(([mapName, list]) => {
+    const keySet = /* @__PURE__ */ new Set();
+    const bringSet = /* @__PURE__ */ new Set();
+    let kappaCount = 0;
+    let seasonCount = 0;
+    const taskSummaries = list.map((t) => {
+      if (t.kappa) kappaCount++;
+      if (t.season) seasonCount++;
+      for (const k of t.keys || []) keySet.add(k);
+      for (const o of t.objectives || []) {
+        if (["plantItem", "mark", "useItem"].includes(o.type)) {
+          for (const id of o.items || []) {
+            const name = itemById.get(id);
+            if (name) bringSet.add(name);
+          }
+        }
+      }
+      return {
+        id: t.id,
+        name: t.name,
+        trader: t.trader,
+        level: t.level,
+        kappa: t.kappa,
+        season: t.season,
+        keys: t.keys || [],
+        prereqs: (t.requires || []).map((r) => {
+          var _a2;
+          return (_a2 = byId.get(r.task)) == null ? void 0 : _a2.name;
+        }).filter(Boolean),
+        objectives: (t.objectives || []).slice(0, 6).map((o) => o.text)
+      };
+    });
+    return {
+      map: mapName,
+      taskCount: list.length,
+      kappaCount,
+      seasonCount,
+      requiredKeys: [...keySet].sort(),
+      bringItems: [...bringSet].sort(),
+      tasks: taskSummaries
+    };
+  }).sort((a, b) => {
+    if (a.map === "\u5168\u56FE / \u672A\u6307\u5B9A\u5730\u56FE") return 1;
+    if (b.map === "\u5168\u56FE / \u672A\u6307\u5B9A\u5730\u56FE") return -1;
+    return b.taskCount - a.taskCount || a.map.localeCompare(b.map, "zh-CN");
+  });
+  return {
+    totalMatched,
+    included: capped.length,
+    unresolved,
+    routes
+  };
+}
 function query(db, name, args = {}) {
   switch (name) {
     case "get_meta_manifest":
@@ -77,8 +288,10 @@ function query(db, name, args = {}) {
       return page(search(db, "tasks", args).map(summary), args);
     case "get_task_detail":
       return detail(db, args.task_id_or_name);
-    case "search_items":
-      return page(search(db, "items", args), args);
+    case "search_items": {
+      const res = page(search(db, "items", args), args);
+      return { ...res, results: res.results.map((item) => ({ ...item, advice: keepAdvice(item) })) };
+    }
     case "get_hideout_requirements": {
       const rows = search(db, "hideout", { query: args.station });
       return page(
@@ -88,8 +301,10 @@ function query(db, name, args = {}) {
     }
     case "search_guides":
       return page(search(db, "guides", args), args);
+    case "plan_map_route":
+      return planRoute(db, args);
     default:
       throw Error("Unknown tool");
   }
 }
-module.exports = { modes, normalize, query, search, detail };
+module.exports = { modes, normalize, query, search, detail, keepAdvice, planRoute };

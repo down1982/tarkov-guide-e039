@@ -1,11 +1,31 @@
 <view class="page">
   <block wx:if="{{enabled}}">
-    <view class="heading">攻略问答 · {{mode}}</view>
-    <text>请输入具体任务或物品名。请勿提交个人信息。AI 生成内容仅供参考。</text>
-    <textarea maxlength="300" class="search" bindinput="input" placeholder="收藏家需要什么条件？"/>
-    <button loading="{{busy}}" disabled="{{busy}}" bindtap="ask">提交问题</button>
-    <view wx:if="{{answer}}" class="card"><text selectable="true">{{answer}}</text></view>
-    <text class="muted">{{sources}}</text>
+    <view class="eyebrow">CLOUDBASE RAG · {{mode}}</view>
+    <view class="heading">攻略问答</view>
+    <text class="muted">基于当前模式标准数据检索，支持中文黑话（显卡/大灯/末路/3x4）。请勿提交个人信息，AI 生成内容仅供参考。</text>
+    <view class="row filter-row" style="margin-top: 16rpx">
+      <view
+        wx:for="{{samples}}"
+        wx:key="*this"
+        data-text="{{item}}"
+        bindtap="pick"
+        class="chip"
+      >{{item}}</view>
+    </view>
+    <textarea
+      maxlength="300"
+      class="search"
+      placeholder-class="placeholder"
+      value="{{question}}"
+      bindinput="input"
+      placeholder="例如：收藏家需要什么条件？末路淹水地下室怎么撤离？"
+    />
+    <button class="btn-primary" loading="{{busy}}" disabled="{{busy}}" bindtap="ask">提交问题</button>
+    <view wx:if="{{answer}}" class="card">
+      <view class="section-title">回答（AI 生成仅供参考）</view>
+      <text class="body-text" selectable="true">{{answer}}</text>
+    </view>
+    <text class="dim" wx:if="{{sources}}">参考：{{sources}}</text>
   </block>
-  <view wx:else class="card">问答未开放，请返回首页查表。</view>
+  <view wx:else class="card empty-card">问答未开放，请返回首页查表。</view>
 </view>

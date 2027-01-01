@@ -93,12 +93,15 @@
               type="search"
               id="q"
               aria-label="搜索"
-              placeholder="搜索任务名称、商人或目标…"
+              placeholder="搜索任务、地图、商人或黑话（如 显卡/大灯/末路/3x4）…"
               maxlength="120"
             />
           </div>
 
           <div class="filter-group">
+            <select id="map" aria-label="地图筛选">
+              <option value="">全部地图</option>
+            </select>
             <select id="trader" aria-label="商人筛选">
               <option value="">全部商人</option>
             </select>
@@ -120,6 +123,7 @@
               <input id="fir" type="checkbox" />
               <span>仅 FIR</span>
             </label>
+            <button type="button" hidden id="routeBtn" class="action-pill">本图路线汇总</button>
           </div>
         </div>
 
@@ -140,19 +144,23 @@
             <div class="chat-eyebrow">RAG · 基于当前模式实时标准数据检索</div>
             <h1>攻略问答</h1>
             <p class="chat-sub">
-              按当前所选模式（PvE / PvP / PvPS）检索最新任务、留物与机制攻略，请尽量写出具体任务或物品名称。
+              按当前所选模式（PvE / PvP / PvPS）检索最新 1.4.0
+              任务、留物与机制攻略，支持中文黑话（显卡/大灯/洗脚圈/末路等）。
             </p>
           </div>
 
           <div class="prompt-chips" aria-label="快捷示例问题">
             <button type="button" class="prompt-chip" data-sample="收藏家需要哪些条件？">
-              收藏家需要哪些条件？
+              收藏家 3×4 条件
+            </button>
+            <button type="button" class="prompt-chip" data-sample="末路地图的淹水地下室怎么撤离？">
+              末路怎么撤离？
+            </button>
+            <button type="button" class="prompt-chip" data-sample="大灯在当前模式建议留还是卖？">
+              大灯留还是卖？
             </button>
             <button type="button" class="prompt-chip" data-sample="UNTAR 检查点怎么过才不会敌对？">
-              UNTAR 检查点怎么过？
-            </button>
-            <button type="button" class="prompt-chip" data-sample="PvE 开荒第一趟建议带什么？">
-              PvE 开荒带什么？
+              UNTAR 检查点规则
             </button>
           </div>
 
@@ -161,7 +169,7 @@
               required
               id="question"
               maxlength="300"
-              placeholder="输入塔科夫攻略问题，例如：收藏家需要哪些前置任务？"
+              placeholder="输入塔科夫攻略问题，例如：大灯在当前模式留还是卖？末路怎么撤离？"
               aria-label="攻略问题"
             ></textarea>
 
